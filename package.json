@@ -1,0 +1,17 @@
+{
+  "name": "cedar-remote-browser",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Password-protected remote Chromium browser with an HTML canvas viewer (no iframe).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node smoke-test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "playwright": "1.64.1",
+    "ws": "^8.18.3"
+  },
+  "license": "MIT"
+}

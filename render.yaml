@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: cedar-remote-browser
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard
+    healthCheckPath: /health
+    envVars:
+      - key: BROWSER_PASSWORD
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: MAX_SESSIONS
+        value: '1'
+      - key: FRAME_MS
+        value: '350'

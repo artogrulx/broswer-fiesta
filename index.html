@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Cedar Browser — Remote Edition</title>
+<style>
+  :root { color-scheme:light; --bg:#e9eef3; --panel:#fff; --ink:#1d2b39; --muted:#66788a; --line:#d6dfe8; --accent:#276a69; --highlight:#e2f1ed; }
+  * { box-sizing:border-box; }
+  body { margin:0; height:100dvh; overflow:hidden; background:var(--bg); font:14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); }
+  button,input { font:inherit; }
+  button { cursor:pointer; }
+  button:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .app { height:100%; display:flex; flex-direction:column; min-height:0; }
+  .titlebar { display:flex; align-items:center; gap:12px; height:50px; flex-shrink:0; padding:7px 12px 0 14px; background:#eef2f6; border-bottom:1px solid var(--line); }
+  .brand { font-weight:800; letter-spacing:-.5px; white-space:nowrap; display:flex; align-items:center; gap:8px; }
+  .logo { display:grid; place-items:center; color:#fff; background:var(--accent); width:28px; height:28px; border-radius:10px; font-size:19px; }
+  .tabs { display:flex; align-items:end; flex:1; gap:5px; overflow-x:auto; scrollbar-width:thin; min-width:0; }
+  .tab { min-width:100px; max-width:225px; width:170px; flex-shrink:1; border:1px solid transparent; display:flex; align-items:center; gap:7px; height:37px; border-radius:11px 11px 0 0; padding:0 9px; color:#587085; background:#dfe7ed; cursor:pointer; text-align:left; }
+  .tab.active { background:white; border-color:var(--line); border-bottom-color:white; color:var(--ink); }
+  .tab-title { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tab-close { background:transparent; border:0; border-radius:5px; padding:1px 5px; font-size:16px; }
+  .tab-close:hover { background:#cbd7dd; }
+  .smallbtn { height:32px; min-width:32px; border-radius:9px; border:1px solid transparent; background:transparent; color:#486273; font-size:17px; }
+  .smallbtn:hover { background:#dce8ec; }
+  .toolbar { display:flex; align-items:center; gap:6px; flex-shrink:0; padding:9px 13px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .addrform { display:flex; align-items:center; flex:1; min-width:110px; border:1px solid #cbd7e0; border-radius:11px; background:#f6f8fa; padding:0 10px; height:37px; }
+  .addrform:focus-within { border-color:var(--accent); background:white; }
+  .addrform input { flex:1; min-width:0; background:transparent; border:0; outline:0; height:100%; padding-left:8px; color:var(--ink); }
+  .addrform button { border:0; background:transparent; color:var(--accent); font-weight:700; }
+  .statuspill { border:1px solid var(--line); border-radius:20px; padding:6px 10px; color:var(--muted); font-size:12px; white-space:nowrap; }
+  .statuspill.online { color:#16724f; background:#eaf7ee; border-color:#cde8d8; }
+  .bar { display:flex; align-items:center; gap:5px; background:var(--panel); border-bottom:1px solid var(--line); padding:4px 12px; height:36px; overflow-x:auto; flex-shrink:0; }
+  .bookmark { border:0; background:transparent; border-radius:7px; padding:5px 9px; white-space:nowrap; color:#405a66; font-size:12px; }
+  .bookmark:hover { background:var(--highlight); }
+  .screen { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; background:#d4dfe6; overflow:hidden; }
+  canvas { background:white; display:none; box-shadow:0 2px 18px #20364829; touch-action:none; cursor:default; flex:none; }
+  .placeholder { text-align:center; padding:24px; max-width:520px; color:#3e5564; }
+  .placeholder .hero { font-size:55px; line-height:1; margin-bottom:16px; }
+  .placeholder h1 { font-size:26px; letter-spacing:-.9px; color:var(--ink); margin:0 0 12px; }
+  .placeholder p { line-height:1.55; color:#59717d; }
+  .primary { border:0; color:white; background:var(--accent); padding:11px 18px; border-radius:10px; font-weight:750; }
+  .primary:hover { background:#205755; }
+  .footer { background:var(--panel); border-top:1px solid var(--line); height:29px; flex-shrink:0; padding:4px 13px; display:flex; justify-content:space-between; gap:12px; font-size:11px; color:var(--muted); }
+  .footer button { font-size:11px; border:0; padding:0; color:#276a69; background:none; }
+  .toast { position:absolute; bottom:15px; left:50%; transform:translateX(-50%); background:#263b45; color:white; border-radius:10px; box-shadow:0 6px 30px #0003; padding:9px 14px; max-width:min(90%,550px); z-index:5; display:none; }
+  .modalbg { position:fixed; z-index:10; inset:0; background:#1d334354; display:none; place-items:center; padding:16px; }
+  .modalbg.visible { display:grid; }
+  .modal { background:white; width:min(100%,510px); box-shadow:0 14px 60px #16212a45; border-radius:17px; padding:25px; }
+  .modal h2 { margin:0 0 8px; font-size:22px; }
+  .modal p { color:var(--muted); line-height:1.5; margin:5px 0 17px; }
+  .modal label { font-weight:650; display:block; margin:15px 0 5px; font-size:13px; }
+  .field { width:100%; border:1px solid #c6d2dc; border-radius:9px; padding:12px; outline-color:var(--accent); }
+  .tip { background:#f3f7f6; border:1px solid #dce9e5; padding:11px 12px; border-radius:9px; font-size:12px; color:#53646c; margin-top:15px; }
+  .row { display:flex; gap:9px; align-items:center; justify-content:space-between; margin-top:17px; }
+  .ghost { background:white; border:1px solid var(--line); padding:10px 14px; border-radius:10px; }
+  .downloads { position:absolute; right:16px; bottom:16px; z-index:6; width:min(94%,330px); max-height:225px; overflow:auto; background:white; padding:13px; border:1px solid #d2dee5; border-radius:12px; box-shadow:0 8px 40px #0002; display:none; }
+  .downloads a { color:var(--accent); word-break:break-word; display:block; padding:6px 0; }
+  .downloads h3 { margin:0 0 8px; }
+  @media(max-width:650px){ .brand .name{display:none} .statuspill{display:none} .tab{width:120px;min-width:80px} .titlebar{gap:6px;padding-left:8px} .toolbar{gap:2px;padding:7px 6px} .bar{padding:4px 6px} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="titlebar">
+    <div class="brand"><span class="logo">C</span><span class="name">Cedar</span></div>
+    <div id="tabs" class="tabs" role="tablist" aria-label="Remote browser tabs"></div>
+    <button class="smallbtn" id="addTab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button>
+  </header>
+  <div class="toolbar">
+    <button class="smallbtn" id="goBack" title="Back (Alt+Left)" aria-label="Back">←</button>
+    <button class="smallbtn" id="goForward" title="Forward (Alt+Right)" aria-label="Forward">→</button>
+    <button class="smallbtn" id="reload" title="Reload (Ctrl+R)" aria-label="Reload">↻</button>
+    <button class="smallbtn" id="goHome" title="Home" aria-label="Home">⌂</button>
+    <form class="addrform" id="addressForm" autocomplete="off"><span aria-hidden="true">⌕</span>
+      <input type="text" id="address" spellcheck="false" aria-label="Website address or search" placeholder="Search or enter website address" autocomplete="off">
+      <button type="submit">Go</button>
+    </form>
+    <button class="smallbtn" id="star" title="Bookmark this page" aria-label="Bookmark">☆</button>
+    <span id="connectionStatus" class="statuspill">Offline</span>
+    <button class="smallbtn" id="settings" title="Server connection settings" aria-label="Settings">⚙</button>
+  </div>
+  <nav class="bar" id="bookmarks" aria-label="Bookmarks"></nav>
+  <main class="screen" id="screen">
+    <canvas id="remote" width="1280" height="720" tabindex="0" aria-label="Remote browser display. Click to interact; type on your keyboard."></canvas>
+    <section id="placeholder" class="placeholder">
+      <div class="hero">🌲</div>
+      <h1>Welcome to Cedar Remote Browser</h1>
+      <p>One HTML interface, real Chromium running on your Render server. No iframes. Connect to begin browsing.</p>
+      <button class="primary" id="connectStart">Connect to Render</button>
+    </section>
+    <aside class="downloads" id="downloadPanel"><h3>Downloads</h3><div id="downloadLinks"></div><button class="ghost" id="hideDownloads">Close</button></aside>
+    <div class="toast" id="toast" role="status"></div>
+  </main>
+  <footer class="footer"><span id="footerMessage">Remote websites are rendered as images in this HTML interface.</span><span><button id="downloadButton">Downloads</button> · <span id="frameLabel">No remote session</span></span></footer>
+</div>
+<div class="modalbg" id="modalbg" role="presentation">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">Connect Cedar Browser</h2>
+    <p>Deploy the server in the ZIP to Render. Enter your Render URL and the private password you set in the Render dashboard.</p>
+    <label for="serverUrl">Render server URL</label>
+    <input class="field" id="serverUrl" type="url" inputmode="url" spellcheck="false" placeholder="https://your-service.onrender.com">
+    <label for="serverPassword">Your BROWSER_PASSWORD</label>
+    <input class="field" id="serverPassword" type="password" placeholder="Private password" autocomplete="off">
+    <div class="tip">Actual website pages run on Render, but local Chrome extensions may still access this interface, entered addresses, and connection details. Do not use this to evade device policies. Remote browsing sessions reset on disconnect.</div>
+    <div class="row"><button class="ghost" id="closeModal">Cancel</button><button class="primary" id="connectButton">Connect to browser</button></div>
+  </section>
+</div>
+<input id="fileUpload" type="file" hidden>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const canvas = $('remote'), ctx = canvas.getContext('2d', { alpha: false });
+  const screen = $('screen');
+  const defaults = [
+    { title: 'TikTok', url: 'https://www.tiktok.com/' },
+    { title: 'YouTube', url: 'https://www.youtube.com/' },
+    { title: 'Google', url: 'https://www.google.com/' },
+    { title: 'Example', url: 'https://example.com/' }
+  ];
+  function getStored(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch { return fallback; } }
+  function saveStored(key, value) { try { localStorage.setItem(key, value); } catch {} }
+  let bookmarks;
+  try { bookmarks = JSON.parse(getStored('cedar_bookmarks_v2', 'null')) || defaults; }
+  catch { bookmarks = defaults; }
+  if (!Array.isArray(bookmarks)) bookmarks = defaults;
+  let ws = null, session = null, serverBase = '', drawing = false, frameCount = 0, shown = false;
+  let toastTimer = 0, lastMove = 0, pendingUpload = null;
+  const hosted = location.protocol === 'https:' || location.protocol === 'http:';
+  $('serverUrl').value = getStored('cedar_server_v2', hosted ? location.origin : '');
+
+  function toast(text) {
+    $('toast').textContent = String(text);
+    $('toast').style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 4800);
+  }
+  function status(text, online = false) {
+    $('connectionStatus').textContent = text;
+    $('connectionStatus').classList.toggle('online', online);
+    $('footerMessage').textContent = online ? 'Connected to independent remote Chromium. Local interface is still inspectable.' : text;
+  }
+  function showModal() { $('modalbg').classList.add('visible'); setTimeout(() => $('serverPassword').focus(), 20); }
+  function hideModal() { $('modalbg').classList.remove('visible'); }
+  function send(payload) {
+    if (ws && ws.readyState === WebSocket.OPEN && session !== null) ws.send(JSON.stringify(payload));
+    else toast('Connect to your Render server first.');
+  }
+  function serverToWs(value) {
+    const u = new URL(value.trim());
+    if (!['https:', 'http:'].includes(u.protocol)) throw Error('Enter an https:// Render server address.');
+    u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+    u.pathname = '/ws'; u.search = ''; u.hash = '';
+    return u.href;
+  }
+  function connect() {
+    const address = $('serverUrl').value.trim();
+    const password = $('serverPassword').value;
+    if (!address || !password) { toast('Enter your Render URL and password.'); return; }
+    let endpoint;
+    try { endpoint = serverToWs(address); } catch (e) { toast(e.message); return; }
+    if (ws) ws.close();
+    ws = new WebSocket(endpoint);
+    ws.binaryType = 'arraybuffer'; session = null;
+    serverBase = new URL(address).origin;
+    saveStored('cedar_server_v2', serverBase); // Never store password.
+    status('Connecting…');
+    $('connectButton').disabled = true;
+    ws.onopen = () => { ws.send(JSON.stringify({ type: 'auth', password })); $('serverPassword').value = ''; };
+    ws.onmessage = async event => {
+      if (typeof event.data !== 'string') return showFrame(event.data);
+      let msg;
+      try { msg = JSON.parse(event.data); } catch { return; }
+      if (msg.type === 'ready') {
+        session = { tabs: [], activeId: null, viewport: { width: 1280, height: 720 } };
+        status('Connected', true); hideModal(); toast('Remote Chromium connected.');
+      } else if (msg.type === 'state') {
+        session = msg; renderTabs(); updateAddress(); fitCanvas();
+      } else if (msg.type === 'error') { toast(msg.message || 'Server error'); }
+      else if (msg.type === 'download') addDownload(msg);
+      else if (msg.type === 'dialog') replyDialog(msg);
+      else if (msg.type === 'upload') openUpload(msg);
+    };
+    ws.onerror = () => toast('Connection failed. Verify the Render URL and server status.');
+    ws.onclose = () => {
+      session = null; shown = false; status('Disconnected');
+      $('frameLabel').textContent = 'No remote session';
+      $('remote').style.display = 'none'; $('placeholder').style.display = 'block';
+      $('connectButton').disabled = false;
+    };
+  }
+  function renderTabs() {
+    const root = $('tabs'); root.replaceChildren();
+    if (!session) return;
+    for (const tab of session.tabs) {
+      const el = document.createElement('div');
+      el.className = 'tab' + (tab.id === session.activeId ? ' active' : '');
+      el.setAttribute('role', 'tab'); el.tabIndex = 0;
+      el.setAttribute('aria-selected', String(tab.id === session.activeId));
+      const dot = document.createElement('span'); dot.textContent = '●'; dot.style.fontSize = '8px'; dot.style.color = '#429083';
+      const title = document.createElement('span'); title.className = 'tab-title'; title.textContent = tab.title || 'New tab';
+      const close = document.createElement('button'); close.className = 'tab-close'; close.textContent = '×'; close.title = 'Close tab';
+      close.onclick = ev => { ev.stopPropagation(); send({ type: 'closeTab', id: tab.id }); };
+      el.onclick = () => send({ type: 'switchTab', id: tab.id });
+      el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); send({ type: 'switchTab', id: tab.id }); } };
+      el.append(dot, title, close); root.append(el);
+    }
+  }
+  function updateAddress() {
+    if (!session) return;
+    const active = session.tabs.find(t => t.id === session.activeId);
+    if (document.activeElement !== $('address')) $('address').value = session.address || '';
+    $('star').textContent = bookmarks.some(b => b.url === (active && active.url)) ? '★' : '☆';
+  }
+  function fitCanvas() {
+    if (!session) return;
+    const width = session.viewport.width, height = session.viewport.height;
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const scale = Math.min(screen.clientWidth / width, screen.clientHeight / height);
+    canvas.style.width = Math.max(1, Math.floor(width * scale)) + 'px';
+    canvas.style.height = Math.max(1, Math.floor(height * scale)) + 'px';
+  }
+  async function showFrame(bytes) {
+    if (!session || drawing) return;
+    drawing = true;
+    try {
+      const frame = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+      if (session) {
+        fitCanvas(); ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
+        if (!shown) { canvas.style.display = 'block'; $('placeholder').style.display = 'none'; shown = true; }
+        frameCount++;
+        $('frameLabel').textContent = 'Remote image stream · ' + frameCount + ' frames';
+      }
+      frame.close();
+    } catch (e) { if (frameCount === 0) toast('Could not render a remote browser frame.'); }
+    finally { drawing = false; }
+  }
+  function renderBookmarks() {
+    const root = $('bookmarks'); root.replaceChildren();
+    const heading = document.createElement('span'); heading.textContent = 'Bookmarks:'; heading.style.color = '#7b8c99'; heading.style.fontSize = '12px';
+    root.append(heading);
+    for (const entry of bookmarks) {
+      const b = document.createElement('button'); b.className = 'bookmark'; b.title = entry.url;
+      b.textContent = entry.title; b.onclick = () => send({ type: 'navigate', url: entry.url });
+      root.append(b);
+    }
+  }
+  function currentTab() { return session && session.tabs.find(t => t.id === session.activeId); }
+  function bookmarkCurrent() {
+    const tab = currentTab(); if (!tab || !tab.url) { toast('Open a website first.'); return; }
+    if (bookmarks.some(x => x.url === tab.url)) {
+      bookmarks = bookmarks.filter(x => x.url !== tab.url); toast('Bookmark removed.');
+    } else { bookmarks.push({ title: (tab.title || new URL(tab.url).hostname).slice(0, 28), url: tab.url }); toast('Bookmark saved.'); }
+    saveStored('cedar_bookmarks_v2', JSON.stringify(bookmarks)); renderBookmarks(); updateAddress();
+  }
+  function downloadUrl(relative) { return new URL(relative, serverBase).href; }
+  function addDownload(msg) {
+    const link = document.createElement('a');
+    link.textContent = '⬇ ' + msg.filename + ' (' + Math.ceil(msg.size / 1024) + ' KB)';
+    link.href = downloadUrl(msg.href); link.target = '_blank'; link.rel = 'noopener noreferrer';
+    $('downloadLinks').prepend(link); $('downloadPanel').style.display = 'block';
+    toast('Download ready. Click the file name in Downloads.');
+  }
+  function replyDialog(msg) {
+    let accept = true, value = '';
+    if (msg.kind === 'alert') window.alert(msg.message);
+    else if (msg.kind === 'confirm') accept = window.confirm(msg.message);
+    else if (msg.kind === 'prompt') { const r = window.prompt(msg.message, msg.defaultValue || ''); accept = r !== null; value = r || ''; }
+    else accept = false;
+    send({ type: 'dialogReply', id: msg.id, accept, value });
+  }
+  function openUpload(msg) { pendingUpload = msg.id; $('fileUpload').value = ''; $('fileUpload').click(); }
+  $('fileUpload').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file || !pendingUpload) return;
+    if (file.size > 5 * 1024 * 1024) { toast('Uploads are limited to 5 MB.'); return; }
+    const id = pendingUpload; pendingUpload = null;
+    const bytes = new Uint8Array(await file.arrayBuffer()); let str = '';
+    for (let p = 0; p < bytes.length; p += 8192) str += String.fromCharCode(...bytes.subarray(p, p + 8192));
+    send({ type: 'fileReply', id, name: file.name, mime: file.type || 'application/octet-stream', data: btoa(str) });
+    toast('Sending selected file to the remote browser.');
+  });
+  function xy(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: Math.min(canvas.width - 1, Math.max(0, Math.round((e.clientX - r.left) * canvas.width / r.width))),
+      y: Math.min(canvas.height - 1, Math.max(0, Math.round((e.clientY - r.top) * canvas.height / r.height))) };
+  }
+  canvas.addEventListener('pointerdown', e => {
+    canvas.focus(); canvas.setPointerCapture(e.pointerId);
+    send({ type: 'pointer', phase: 'down', button: e.button === 2 ? 'right' : 'left', ...xy(e) });
+  });
+  canvas.addEventListener('pointerup', e => send({ type: 'pointer', phase: 'up', button: e.button === 2 ? 'right' : 'left', ...xy(e) }));
+  canvas.addEventListener('pointermove', e => {
+    if (Date.now() - lastMove < 65) return;
+    lastMove = Date.now(); send({ type: 'pointer', phase: 'move', ...xy(e) });
+  });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault(); send({ type: 'scroll', dx: e.deltaX, dy: e.deltaY });
+  }, { passive: false });
+  canvas.addEventListener('paste', e => {
+    const text = e.clipboardData.getData('text/plain');
+    if (text) { e.preventDefault(); send({ type: 'text', value: text.slice(0, 2000) }); }
+  });
+  const keys = new Set(['Enter','Tab','Backspace','Escape','Delete','ArrowLeft','ArrowRight',
+    'ArrowUp','ArrowDown','Home','End','PageUp','PageDown','F5']);
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key.toLowerCase() === 'l') { e.preventDefault(); $('address').focus(); $('address').select(); return; }
+      if (e.key.toLowerCase() === 't') { e.preventDefault(); send({ type: 'newTab' }); return; }
+      if (e.key.toLowerCase() === 'w') { e.preventDefault(); send({ type: 'closeTab', id: session && session.activeId }); return; }
+      if (e.key.toLowerCase() === 'r') { e.preventDefault(); send({ type: 'reload' }); return; }
+    }
+    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); send({ type: 'back' }); return; }
+    if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); send({ type: 'forward' }); return; }
+    if (document.activeElement !== canvas || !session) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.length === 1) {
+      e.preventDefault(); send({ type: 'text', value: e.key });
+    } else if (keys.has(e.key)) {
+      e.preventDefault(); send({ type: 'key', key: e.key });
+    }
+  });
+  $('addressForm').addEventListener('submit', e => {
+    e.preventDefault(); send({ type: 'navigate', url: $('address').value }); canvas.focus();
+  });
+  $('goBack').onclick = () => send({ type: 'back' });
+  $('goForward').onclick = () => send({ type: 'forward' });
+  $('reload').onclick = () => send({ type: 'reload' });
+  $('goHome').onclick = () => send({ type: 'home' });
+  $('star').onclick = bookmarkCurrent;
+  $('addTab').onclick = () => send({ type: 'newTab' });
+  $('settings').onclick = showModal;
+  $('connectStart').onclick = showModal;
+  $('connectButton').onclick = connect;
+  $('closeModal').onclick = hideModal;
+  $('serverPassword').addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
+  $('downloadButton').onclick = () => { $('downloadPanel').style.display = 'block'; };
+  $('hideDownloads').onclick = () => { $('downloadPanel').style.display = 'none'; };
+  $('modalbg').addEventListener('click', e => { if (e.target === $('modalbg')) hideModal(); });
+  window.addEventListener('resize', fitCanvas);
+  renderBookmarks();
+})();
+</script>
+</body>
+</html>
