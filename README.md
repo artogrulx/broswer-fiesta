@@ -61,6 +61,9 @@ Render dashboard → **New → Blueprint** → choose the repository. Render rea
    `https://<your-service>.onrender.com/Cedar-Chromebook.html`.
 2. Open `Cedar-Chromebook.html` from the **Files** app (it opens in Chrome).
 3. Click **Connect to Render**, enter `https://<your-service>.onrender.com` and your password.
+   **Remember the password on this Chromebook** is ticked by default: from then on, opening the file fills
+   in the address and password and connects by itself. If the password is changed on Render, the file
+   asks again and forgets the old one. **⋮ → Forget saved password** removes it.
 4. TikTok opens on the server and appears in the window. Click the page, then type normally.
 
 Tips:
@@ -74,7 +77,7 @@ Tips:
   server & password, **End session** (closes all remote tabs and forgets their logins).
 - **If the connection drops** (Wi-Fi, sleep), the viewer reconnects by itself and your tabs come back.
   The server keeps your tabs for 10 minutes after you leave. Reloading the viewer tab reconnects without
-  asking for the password again; a new tab or window asks for it.
+  asking for the password again; a new tab connects by itself only if the password is remembered.
 - **Only one window at a time** controls the browser. Opening it elsewhere moves it there; the first
   window shows "Opened somewhere else" with a button to take it back.
 - After 45 minutes without any clicks or typing, the picture and sound pause to save data. Click
@@ -100,7 +103,7 @@ viewer file opened from `file://` in a second, separate Chromium playing the Chr
 
 | Check | Result |
 |---|---|
-| Docker image built from this `Dockerfile` and run limited to 1 CPU / 2 GB (like Standard), as the image's normal user | 32/32 checks passed (also 32/32 outside Docker; 18/18 unit tests) |
+| Docker image built from this `Dockerfile` and run limited to 1 CPU / 2 GB (like Standard), as the image's normal user | 33/33 checks passed (also 33/33 outside Docker; 18/18 unit tests) |
 | First picture after connecting | 0.2–0.4 s (up to 2.2 s in the 1-CPU container right after it started) |
 | Correct final picture after a burst of changes (the v2.1 stale-picture bug) | 10/10, median 70–105 ms |
 | Moving content | 15 pictures/s (the cap); final picture arrives 2–700 ms after movement stops |
@@ -115,7 +118,8 @@ viewer file opened from `file://` in a second, separate Chromium playing the Chr
 | Silently dead connection (no error, just silence) detected and reconnected | about 12–13 s |
 | Second window takes over; first takes it back | passed |
 | Wrong password; brute-force brake after 5 wrong tries | passed |
-| Sound played in the viewer (PulseAudio → Opus → WebCodecs) | passed |
+| Sound played in the viewer (PulseAudio → Opus → WebCodecs), including right after mute/unmute | passed (all packets in 2.5 s) |
+| Remembered password: new tab fills in and connects by itself; a changed password is asked for again and forgotten; Forget works | passed |
 | An old v2.1 viewer file still works with this server | passed (pictures + clicks) |
 | example.com and TikTok through the remote browser (from this environment's network) | passed; TikTok 13–14 pictures/s on 4 CPUs, 10–11 in the 1-CPU container |
 | Private-network protection: 127.0.0.1, localhost, 10.x, 169.254.169.254, DNS rebinding | blocked (unit tests + real Chromium) |
@@ -156,6 +160,9 @@ was tested in desktop Chromium; touchscreen use was not tested on real hardware)
 - **Your Chromebook still sees the viewer.** The viewer is an ordinary page: Chrome extensions and device
   or network monitoring can see it, what you type into it, and the server address. This is not a way
   around a school's or employer's rules.
+- **A remembered password is stored in Chrome on that Chromebook,** not in the file. Chrome lets every
+  HTML file opened from Files read that storage (tested), so another local HTML file could read it, as could
+  anyone using that Chromebook account. Untick **Remember** on a shared Chromebook.
 - **Security:** keep the password private. Wrong passwords are slowed down (after 5 attempts, waits double
   up to 5 minutes). The remote browser cannot reach private/internal network addresses. Chromium's own
   sandbox is off inside the container (normal for Docker), so avoid entering banking or other highly

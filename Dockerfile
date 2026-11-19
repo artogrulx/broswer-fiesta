@@ -3,10 +3,10 @@
 # Its version MUST match "playwright" in package.json exactly.
 FROM mcr.microsoft.com/playwright:v1.64.1-noble
 
-# Sound: a private PulseAudio server that Chromium plays into, and ffmpeg to encode it as Opus.
-# Optional — without these two packages the server still works, just silently.
+# Sound: a private PulseAudio server that Chromium plays into, parec to record it (pulseaudio-utils)
+# and ffmpeg to encode it as Opus. Optional — without them the server still works, just silently.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends pulseaudio ffmpeg \
+ && apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

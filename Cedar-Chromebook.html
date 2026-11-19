@@ -98,6 +98,8 @@
   .modal h2 { margin:0 0 6px; font-size:20px; }
   .modal p { margin:4px 0 12px; color:var(--muted); line-height:1.5; white-space:pre-wrap; word-break:break-word; }
   .modal label { display:block; margin:12px 0 5px; font-size:13px; font-weight:650; }
+  .modal label.check { display:flex; align-items:center; gap:8px; margin:12px 0 0; font-weight:500; cursor:pointer; }
+  .modal label.check input { width:16px; height:16px; margin:0; flex:none; accent-color:var(--accent); }
   .field { width:100%; padding:11px; border:1px solid var(--line); border-radius:9px; background:var(--field); outline-color:var(--accent); }
   .tip { margin-top:14px; padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:var(--field); color:var(--muted); font-size:12px; line-height:1.45; }
   .error { margin-top:10px; color:#c0392b; font-size:13px; min-height:1em; }
@@ -158,8 +160,9 @@
     <input class="field" id="serverUrl" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://your-service.onrender.com">
     <label for="serverPassword">Password</label>
     <input class="field" id="serverPassword" type="password" autocomplete="off" placeholder="BROWSER_PASSWORD">
+    <label class="check"><input type="checkbox" id="rememberPassword" checked> Remember the password on this Chromebook and connect automatically</label>
     <div class="error" id="connectError" role="alert"></div>
-    <div class="tip">Pages run on the server, so websites see the server's address, not yours. This page itself is still an ordinary page on your Chromebook: extensions and device policies can see it, what you type into it, and the server address. The password is kept only in memory and is never saved.</div>
+    <div class="tip">Pages run on the server, so websites see the server's address, not yours. This page itself is still an ordinary page on your Chromebook: extensions and device policies can see it, what you type into it, and the server address. “Remember” keeps the password in Chrome on this Chromebook, not in this file. Anyone using this Chromebook account, and other HTML files you open from Files, can read it. It is only ever sent to your server.</div>
     <div class="row"><button class="ghost" id="connectCancel">Cancel</button><button class="primary" id="connectButton">Connect</button></div>
   </section>
 </div>
@@ -192,6 +195,7 @@
   <button id="themeButton" role="menuitem">Theme <span id="themeState"></span></button>
   <hr>
   <button id="connectionButton" role="menuitem">Server &amp; password…</button>
+  <button id="forgetButton" role="menuitem" hidden>Forget saved password</button>
   <button id="endButton" role="menuitem">End session (close all tabs)</button>
   <div class="note">Watching video uses roughly 1–1.6 GB per hour on Balanced. Render bills bandwidth beyond your plan's monthly allowance; the status bar shows what this session has used.</div>
   <div class="note" id="menuNote">Shortcuts: Ctrl+L address bar · Alt+←/→ back/forward · Ctrl+R reload. In full screen, Ctrl+T / Ctrl+W / Ctrl+Tab work on remote tabs.</div>
@@ -209,10 +213,11 @@
   const canvas = $('remote'), ctx = canvas.getContext('2d', { alpha: false });
   const screenEl = $('screen'), kbd = $('kbd'), addressInput = $('address');
 
-  // ── small storage helpers (the password is never stored) ──
+  // ── small storage helpers (the password is stored only if "Remember" is ticked) ──
   const store = {
     get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, value); } catch {} },
+    del(key) { try { localStorage.removeItem(key); } catch {} },
     sget(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
     sset(key, value) { try { if (value === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch {} },
   };
@@ -228,6 +233,13 @@
   if (!Array.isArray(bookmarks)) bookmarks = DEFAULT_BOOKMARKS.slice();
   bookmarks = bookmarks.filter(b => b && typeof b.url === 'string' && /^https?:\/\//i.test(b.url)).map(b => ({ title: String(b.title || b.url).slice(0, 40), url: b.url }));
 
+  // ── remembered password (only in this browser's storage, never in this file) ──
+  const PW_KEY = 'cedar_saved_password_v1', REMEMBER_KEY = 'cedar_remember_v1';
+  function savedPassword() { return store.get(PW_KEY, ''); }
+  function rememberWanted() { return $('rememberPassword').checked; }
+  function updateForget() { $('forgetButton').hidden = !savedPassword(); }
+  function forgetPassword() { store.del(PW_KEY); updateForget(); }
+
   // ── state ──
   let ws = null, connected = false, state = null, serverBase = '', password = '';
   let reconnectTimer = 0, reconnectDelay = 1000, reconnectAllowed = false, lastMessageAt = 0, pingTimer = 0;
@@ -237,7 +249,7 @@
   let toastTimer = 0, currentDialog = null, uploadRequest = null, pausedReason = '';
   const pressed = new Map();
   const stats = { frames: 0, bytes: 0, fps: 0, rate: 0, rtt: 0, total: 0 };
-  const audio = { available: false, on: store.get('cedar_sound', '1') === '1', ctx: null, decoder: null, next: 0, ts: 0, decoded: 0, played: 0 };
+  const audio = { available: false, on: store.get('cedar_sound', '1') === '1', ctx: null, decoder: null, next: 0, ts: 0, decoded: 0, played: 0, dropped: 0 };
   let quality = store.get('cedar_quality', 'balanced');
   if (!['high', 'balanced', 'low'].includes(quality)) quality = 'balanced';
   let showBookmarks = store.get('cedar_bookmarks_bar', '1') === '1';
@@ -354,6 +366,7 @@
     }[code];
     if (code === 4401 || code === 4402 || code === 4403) {
       if (code !== 4402) { password = ''; store.sset(resumeKey(), null); }
+      if (code === 4401) { forgetPassword(); $('serverPassword').value = ''; }      // e.g. it was changed on Render
       reconnectAllowed = false;
       setFooter(reason);
       openConnect(reason);
@@ -413,7 +426,10 @@
         $('soundButton').hidden = !audio.available;
         updateSoundButton();
         hideModal('connectModal'); hideOverlay();
-        $('serverPassword').value = '';
+        if (password && rememberWanted()) store.set(PW_KEY, password);       // saved only after it was accepted
+        else if (!rememberWanted()) forgetPassword();
+        $('serverPassword').value = rememberWanted() ? savedPassword() : '';
+        updateForget();
         setStatus('Connected', 'online');
         setFooter(msg.resumed ? 'Reconnected — your tabs are as you left them.' : 'Connected. Chromium is opening your home page…');
         clearInterval(pingTimer);
@@ -551,7 +567,8 @@
       for (let ch = 0; ch < channels; ch++) data.copyTo(buffer.getChannelData(ch), { planeIndex: ch, format: 'f32-planar' });
       audio.decoded++;
       const now = c.currentTime;
-      if (audio.next < now + 0.015 || audio.next > now + 0.45) audio.next = now + 0.1;   // (re)start with a small cushion
+      if (audio.next > now + 0.5) { audio.dropped++; return; }    // sound arrived in a burst: skip ahead instead of piling up delay
+      if (audio.next < now + 0.015) audio.next = now + 0.1;         // ran dry: restart with a small cushion
       const source = c.createBufferSource();
       source.buffer = buffer;
       source.connect(c.destination);
@@ -665,6 +682,7 @@
   $('themeButton').onclick = () => { theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; store.set('cedar_theme', theme); applyTheme(); };
   $('fullscreenButton').onclick = () => { toggleMenu(false); toggleFullscreen(); };
   $('connectionButton').onclick = () => { toggleMenu(false); openConnect(); };
+  $('forgetButton').onclick = () => { toggleMenu(false); forgetPassword(); $('serverPassword').value = ''; toast('Saved password removed from this Chromebook.'); };
   $('endButton').onclick = () => {
     toggleMenu(false);
     if (!connected) { toast('Not connected.'); return; }
@@ -929,10 +947,15 @@
   applyTheme();
   renderBookmarks();
   updateToolbar();
+  $('rememberPassword').checked = store.get(REMEMBER_KEY, '1') === '1';
+  $('rememberPassword').addEventListener('change', () => { store.set(REMEMBER_KEY, rememberWanted() ? '1' : '0'); if (!rememberWanted()) forgetPassword(); });
   $('serverUrl').value = store.get('cedar_server_v2', /^https?:$/.test(location.protocol) ? location.origin : '');
-  // Opened from the Render address itself, or resuming after a reload: reconnect without asking again.
+  const saved = savedPassword();
+  if (saved) { $('serverPassword').value = saved; password = saved; }
+  updateForget();
+  // Fill in the remembered address and password and connect straight away (also resumes after a reload).
   if ($('serverUrl').value) {
-    try { wsUrl($('serverUrl').value); if (store.sget(resumeKey())) connect(false); } catch {}
+    try { wsUrl($('serverUrl').value); if (store.sget(resumeKey()) || saved) connect(false); } catch {}
   }
 })();
 </script>

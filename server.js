@@ -331,7 +331,7 @@ class OggPacketReader {
 let audioStarted = Promise.resolve();
 const audio = {
   state: CONFIG.audio ? 'starting' : 'off', detail: '', dir: '', socket: '', pulse: null, encoder: null,
-  listeners: new Set(), restarts: 0, env: {},
+  listeners: new Set(), restarts: 0, env: {}, stopTimer: null,
 };
 function waitForFile(file, ms) {
   return new Promise(resolve => {
@@ -343,7 +343,7 @@ function waitForFile(file, ms) {
     })();
   });
 }
-// Start a private PulseAudio server with one "null" output. Chromium plays into it; ffmpeg records it.
+// Start a private PulseAudio server with one "null" output. Chromium plays into it; parec records it.
 async function startAudio() {
   if (!CONFIG.audio) return;
   try {
@@ -353,7 +353,7 @@ async function startAudio() {
     const child = spawn('pulseaudio', ['-n', '--daemonize=no', '--use-pid-file=no', '--exit-idle-time=-1', '--disallow-exit=1',
       '--log-target=stderr', '--log-level=error',
       '-L', 'module-native-protocol-unix socket=' + audio.socket + ' auth-anonymous=1',
-      '-L', 'module-null-sink sink_name=cedar rate=44100 channels=2 format=s16le sink_properties=device.description=Cedar',
+      '-L', 'module-null-sink sink_name=cedar rate=48000 channels=2 format=s16le sink_properties=device.description=Cedar',
       '-L', 'module-always-sink'],
     { env: { ...process.env, ...audio.env }, stdio: ['ignore', 'ignore', 'pipe'] });
     audio.pulse = child;
@@ -367,10 +367,10 @@ async function startAudio() {
     if (result !== true) throw new Error(result === false ? 'pulseaudio did not start in time' : result);
     child.removeAllListeners('exit');
     child.once('exit', () => { audio.state = 'off'; audio.detail = 'pulseaudio stopped'; audio.pulse = null; stopEncoder(); for (const s of audio.listeners) send(s.ws, { type: 'audio', available: false }); });
-    // Make sure the encoder exists before promising audio to viewers.
-    const probe = spawn('ffmpeg', ['-hide_banner', '-version'], { stdio: 'ignore' });
-    const hasFfmpeg = await new Promise(resolve => { probe.once('error', () => resolve(false)); probe.once('exit', code => resolve(code === 0)); });
-    if (!hasFfmpeg) throw new Error('ffmpeg is not installed');
+    // Make sure the recorder and the encoder exist before promising audio to viewers.
+    const exists = (cmd, args) => new Promise(resolve => { const p = spawn(cmd, args, { stdio: 'ignore' }); p.once('error', () => resolve(false)); p.once('exit', code => resolve(code === 0)); });
+    if (!(await exists('ffmpeg', ['-hide_banner', '-version']))) throw new Error('ffmpeg is not installed');
+    if (!(await exists('parec', ['--version']))) throw new Error('parec (pulseaudio-utils) is not installed');
     audio.state = 'ready';
     console.log('Audio: ready (PulseAudio + ffmpeg/Opus).');
   } catch (err) {
@@ -379,14 +379,22 @@ async function startAudio() {
     console.log('Audio: disabled — ' + audio.detail + '. Video still works.');
   }
 }
+// parec records the PulseAudio output and ffmpeg turns it into Opus packets. (ffmpeg's own PulseAudio
+// input was measured to start ~2 s late and drop that audio; parec starts sooner and loses nothing.)
 function startEncoder() {
+  clearTimeout(audio.stopTimer); audio.stopTimer = null;
   if (audio.encoder || audio.state !== 'ready' || !audio.listeners.size) return;
-  const child = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin',
-    '-f', 'pulse', '-fragment_size', '3528', '-sample_rate', '44100', '-channels', '2', '-i', 'cedar.monitor',
-    '-ac', '2', '-ar', '48000', '-c:a', 'libopus', '-b:a', '64k', '-vbr', 'on', '-frame_duration', '20', '-application', 'audio',
+  const env = { ...process.env, ...audio.env };
+  const recorder = spawn('parec', ['-d', 'cedar.monitor', '--format=s16le', '--rate=48000', '--channels=2', '--latency-msec=20'], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const encoder = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin',
+    '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', 'pipe:0',
+    '-c:a', 'libopus', '-b:a', '64k', '-vbr', 'on', '-frame_duration', '20', '-application', 'audio',
     '-f', 'ogg', '-page_duration', '20000', '-flush_packets', '1', 'pipe:1'],
-  { env: { ...process.env, ...audio.env }, stdio: ['ignore', 'pipe', 'pipe'] });
-  audio.encoder = child;
+  { env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const pipeline = { recorder, encoder, stopped: false };
+  audio.encoder = pipeline;
+  recorder.stdout.pipe(encoder.stdin);
+  encoder.stdin.on('error', noop);
   const startedAt = Date.now();
   const reader = new OggPacketReader(packet => {
     if (packet.length >= 8) { const tag = packet.toString('latin1', 0, 8); if (tag === 'OpusHead' || tag === 'OpusTags') return; }
@@ -397,28 +405,36 @@ function startEncoder() {
       if (ws && ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(message, { binary: true });
     }
   });
-  child.stdout.on('data', chunk => reader.push(chunk));
+  encoder.stdout.on('data', chunk => reader.push(chunk));
   let stderr = '';
-  child.stderr.on('data', d => { if (stderr.length < 1000) stderr += d; });
-  child.once('error', noop);
-  child.once('exit', () => {
-    if (audio.encoder !== child) return;
+  encoder.stderr.on('data', d => { if (stderr.length < 1000) stderr += d; });
+  const ended = () => {
+    if (pipeline.stopped) return;
+    pipeline.stopped = true;
+    for (const p of [recorder, encoder]) { try { p.kill('SIGKILL'); } catch {} }
+    if (audio.encoder !== pipeline) return;
     audio.encoder = null;
     if (!audio.listeners.size || audio.state !== 'ready') return;
     if (Date.now() - startedAt > 60000) audio.restarts = 0;
     if (++audio.restarts > 5) { audio.state = 'off'; audio.detail = 'audio encoder keeps stopping: ' + stderr.trim().split('\n').pop(); console.log('Audio: disabled — ' + audio.detail); return; }
     setTimeout(startEncoder, 1000);
-  });
+  };
+  for (const p of [recorder, encoder]) { p.once('error', ended); p.once('exit', ended); }
 }
 function stopEncoder() {
-  const child = audio.encoder;
+  clearTimeout(audio.stopTimer); audio.stopTimer = null;
+  const pipeline = audio.encoder;
   audio.encoder = null;
-  if (child) { try { child.kill('SIGKILL'); } catch {} }
+  if (pipeline) { pipeline.stopped = true; for (const p of [pipeline.recorder, pipeline.encoder]) { try { p.kill('SIGKILL'); } catch {} } }
 }
 function setAudio(session, on) {
   const want = !!on && audio.state === 'ready' && !!session.ws && session.protocol >= 2;
   if (want) { audio.listeners.add(session); startEncoder(); }
-  else { audio.listeners.delete(session); if (!audio.listeners.size) stopEncoder(); }
+  else {
+    audio.listeners.delete(session);
+    // Keep recording for a minute so muting/unmuting or a quick reconnect has sound at once.
+    if (!audio.listeners.size && audio.encoder && !audio.stopTimer) audio.stopTimer = setTimeout(stopEncoder, 60000);
+  }
   session.audioOn = want;
 }
 

@@ -24,6 +24,8 @@ file never fetches the websites itself.
 6. CHROMEBOOK: open Cedar-Chromebook.html from the Files app
    (or download it from https://YOUR-SERVICE.onrender.com/Cedar-Chromebook.html).
    Connect to Render → enter https://YOUR-SERVICE.onrender.com and the password.
+   With "Remember the password on this Chromebook" ticked (default), next time the file fills both in
+   and connects by itself. ⋮ → Forget saved password removes it.
 
 TEST: If TikTok shows only a login wall/CAPTCHA or stays black, type example.com in the address
 bar. If example.com shows, Cedar works and TikTok is limiting the cloud server.

@@ -541,6 +541,43 @@ async function waitCanvasN(page, n, timeout = 2500) {
     await second.context().close();
   });
 
+  await step('remembered password fills in and connects automatically', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 700 } });
+    const first = await ctx.newPage();
+    await first.goto(VIEWER);
+    await connectViewer(first, SERVER);                          // "Remember" is ticked by default
+    await waitFor(first, () => window.__cedar.connected, null, 15000);
+    const saved = await first.evaluate(() => !!localStorage.getItem('cedar_saved_password_v1'));
+    await first.close();
+    // A brand-new tab opening the file (no session storage): nothing is typed.
+    const second = await ctx.newPage();
+    await second.goto(VIEWER);
+    await waitFor(second, () => window.__cedar.connected && window.__cedar.frame.shown, null, 15000);
+    const fields = await second.evaluate(() => ({ url: document.getElementById('serverUrl').value, pw: document.getElementById('serverPassword').value.length > 0 }));
+    // The password was changed on Render: the file asks again and forgets the old one.
+    await second.evaluate(() => localStorage.setItem('cedar_saved_password_v1', 'an-old-password-123'));
+    await second.close();
+    const third = await ctx.newPage();
+    await third.goto(VIEWER);
+    await waitFor(third, () => /Wrong password/.test(document.getElementById('connectError').textContent), null, 10000);
+    const forgotten = await third.evaluate(() => localStorage.getItem('cedar_saved_password_v1') === null);
+    // Enter the right one again (also clears the server's wrong-password count), then "Forget".
+    await third.fill('#serverPassword', PASSWORD);
+    await third.click('#connectButton');
+    await waitFor(third, () => window.__cedar.connected, null, 15000);
+    const savedAgain = await third.evaluate(() => !!localStorage.getItem('cedar_saved_password_v1'));
+    await third.click('#menuButton');
+    await third.click('#forgetButton');
+    const afterForget = await third.evaluate(() => localStorage.getItem('cedar_saved_password_v1'));
+    record('remembered password fills in and connects automatically', saved && fields.url === SERVER && fields.pw && forgotten && savedAgain && afterForget === null,
+      `saved after login ${saved}; new tab auto-filled (${fields.url === SERVER ? 'address' : 'NO address'}, ${fields.pw ? 'password' : 'NO password'}) and connected; wrong saved password forgotten ${forgotten}; Forget works ${afterForget === null}`);
+    await ctx.close();
+    // Those windows took the browser over from the main viewer: take it back.
+    await waitFor(viewer, () => document.getElementById('overlay').classList.contains('visible'), null, 8000).catch(() => {});
+    await viewer.click('#overlayButton').catch(() => {});
+    await waitFor(viewer, () => window.__cedar.connected, null, 15000);
+  });
+
   await step('wrong password and brute-force brake', async () => {
     const other = await openViewer(browser);
     await connectViewer(other, SERVER, 'definitely-wrong-password');
