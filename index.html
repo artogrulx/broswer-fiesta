@@ -3,62 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>Cedar Browser — Remote Edition</title>
+<meta name="color-scheme" content="light dark">
+<title>Cedar Browser</title>
 <style>
-  :root { color-scheme:light; --bg:#e9eef3; --panel:#fff; --ink:#1d2b39; --muted:#66788a; --line:#d6dfe8; --accent:#276a69; --highlight:#e2f1ed; }
+  :root {
+    color-scheme: light dark;
+    --bg:#e9eef3; --chrome:#eef2f6; --panel:#ffffff; --ink:#1d2b39; --muted:#5f7283; --line:#d6dfe8; --field:#f6f8fa;
+    --accent:#276a69; --accent-ink:#ffffff; --hover:#dce8ec; --tab:#dfe7ed; --tab-ink:#4f6779; --screen:#d4dfe6;
+    --good:#16724f; --good-bg:#eaf7ee; --warn:#8a5a00; --warn-bg:#fff4dc; --shadow:0 14px 60px #16212a45; --toast:#263b45;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#141a20; --chrome:#1b232b; --panel:#202a33; --ink:#e3eaf0; --muted:#9aacbb; --line:#2f3c48; --field:#18212a;
+      --accent:#5fb3a8; --accent-ink:#0e1a1a; --hover:#2a3843; --tab:#26313b; --tab-ink:#a9bccb; --screen:#10161b;
+      --good:#7fd6ad; --good-bg:#17322a; --warn:#f3c26b; --warn-bg:#3a2e14; --shadow:0 14px 60px #0009; --toast:#33444f;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#141a20; --chrome:#1b232b; --panel:#202a33; --ink:#e3eaf0; --muted:#9aacbb; --line:#2f3c48; --field:#18212a;
+    --accent:#5fb3a8; --accent-ink:#0e1a1a; --hover:#2a3843; --tab:#26313b; --tab-ink:#a9bccb; --screen:#10161b;
+    --good:#7fd6ad; --good-bg:#17322a; --warn:#f3c26b; --warn-bg:#3a2e14; --shadow:0 14px 60px #0009; --toast:#33444f;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; height:100dvh; overflow:hidden; background:var(--bg); font:14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); }
-  button,input { font:inherit; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; }
+  body { margin:0; overflow:hidden; background:var(--bg); color:var(--ink); font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  button, input, select { font:inherit; color:inherit; }
   button { cursor:pointer; }
-  button:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  .app { height:100%; display:flex; flex-direction:column; min-height:0; }
-  .titlebar { display:flex; align-items:center; gap:12px; height:50px; flex-shrink:0; padding:7px 12px 0 14px; background:#eef2f6; border-bottom:1px solid var(--line); }
-  .brand { font-weight:800; letter-spacing:-.5px; white-space:nowrap; display:flex; align-items:center; gap:8px; }
-  .logo { display:grid; place-items:center; color:#fff; background:var(--accent); width:28px; height:28px; border-radius:10px; font-size:19px; }
-  .tabs { display:flex; align-items:end; flex:1; gap:5px; overflow-x:auto; scrollbar-width:thin; min-width:0; }
-  .tab { min-width:100px; max-width:225px; width:170px; flex-shrink:1; border:1px solid transparent; display:flex; align-items:center; gap:7px; height:37px; border-radius:11px 11px 0 0; padding:0 9px; color:#587085; background:#dfe7ed; cursor:pointer; text-align:left; }
-  .tab.active { background:white; border-color:var(--line); border-bottom-color:white; color:var(--ink); }
-  .tab-title { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .tab-close { background:transparent; border:0; border-radius:5px; padding:1px 5px; font-size:16px; }
-  .tab-close:hover { background:#cbd7dd; }
-  .smallbtn { height:32px; min-width:32px; border-radius:9px; border:1px solid transparent; background:transparent; color:#486273; font-size:17px; }
-  .smallbtn:hover { background:#dce8ec; }
-  .toolbar { display:flex; align-items:center; gap:6px; flex-shrink:0; padding:9px 13px; background:var(--panel); border-bottom:1px solid var(--line); }
-  .addrform { display:flex; align-items:center; flex:1; min-width:110px; border:1px solid #cbd7e0; border-radius:11px; background:#f6f8fa; padding:0 10px; height:37px; }
-  .addrform:focus-within { border-color:var(--accent); background:white; }
-  .addrform input { flex:1; min-width:0; background:transparent; border:0; outline:0; height:100%; padding-left:8px; color:var(--ink); }
-  .addrform button { border:0; background:transparent; color:var(--accent); font-weight:700; }
-  .statuspill { border:1px solid var(--line); border-radius:20px; padding:6px 10px; color:var(--muted); font-size:12px; white-space:nowrap; }
-  .statuspill.online { color:#16724f; background:#eaf7ee; border-color:#cde8d8; }
-  .bar { display:flex; align-items:center; gap:5px; background:var(--panel); border-bottom:1px solid var(--line); padding:4px 12px; height:36px; overflow-x:auto; flex-shrink:0; }
-  .bookmark { border:0; background:transparent; border-radius:7px; padding:5px 9px; white-space:nowrap; color:#405a66; font-size:12px; }
-  .bookmark:hover { background:var(--highlight); }
-  .screen { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; background:#d4dfe6; overflow:hidden; }
-  canvas { background:white; display:none; box-shadow:0 2px 18px #20364829; touch-action:none; cursor:default; flex:none; }
-  .placeholder { text-align:center; padding:24px; max-width:520px; color:#3e5564; }
-  .placeholder .hero { font-size:55px; line-height:1; margin-bottom:16px; }
-  .placeholder h1 { font-size:26px; letter-spacing:-.9px; color:var(--ink); margin:0 0 12px; }
-  .placeholder p { line-height:1.55; color:#59717d; }
-  .primary { border:0; color:white; background:var(--accent); padding:11px 18px; border-radius:10px; font-weight:750; }
-  .primary:hover { background:#205755; }
-  .footer { background:var(--panel); border-top:1px solid var(--line); height:29px; flex-shrink:0; padding:4px 13px; display:flex; justify-content:space-between; gap:12px; font-size:11px; color:var(--muted); }
-  .footer button { font-size:11px; border:0; padding:0; color:#276a69; background:none; }
-  .toast { position:absolute; bottom:15px; left:50%; transform:translateX(-50%); background:#263b45; color:white; border-radius:10px; box-shadow:0 6px 30px #0003; padding:9px 14px; max-width:min(90%,550px); z-index:5; display:none; }
-  .modalbg { position:fixed; z-index:10; inset:0; background:#1d334354; display:none; place-items:center; padding:16px; }
+  button:disabled { cursor:default; opacity:.4; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .app { height:100vh; height:100dvh; display:flex; flex-direction:column; min-height:0; }
+
+  .titlebar { display:flex; align-items:flex-end; gap:8px; height:40px; flex-shrink:0; padding:5px 8px 0 10px; background:var(--chrome); border-bottom:1px solid var(--line); }
+  .brand { align-self:center; display:flex; align-items:center; gap:7px; font-weight:800; letter-spacing:-.3px; white-space:nowrap; }
+  .logo { display:grid; place-items:center; width:24px; height:24px; border-radius:8px; background:var(--accent); color:var(--accent-ink); font-size:14px; font-weight:800; }
+  .tabs { display:flex; align-items:flex-end; gap:3px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { flex:0 1 200px; min-width:72px; height:31px; display:flex; align-items:center; gap:6px; padding:0 4px 0 10px; border:1px solid transparent; border-bottom:0; border-radius:9px 9px 0 0; background:var(--tab); color:var(--tab-ink); cursor:pointer; user-select:none; }
+  .tab.active { background:var(--panel); border-color:var(--line); color:var(--ink); }
+  .tab-icon { width:12px; height:12px; flex:none; border-radius:50%; background:var(--accent); opacity:.75; }
+  .tab.loading .tab-icon { background:none; border:2px solid var(--accent); border-right-color:transparent; opacity:1; animation:spin .8s linear infinite; }
+  .tab-title { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12.5px; }
+  .tab-close { flex:none; width:22px; height:22px; border:0; border-radius:6px; background:transparent; font-size:15px; line-height:1; color:var(--muted); }
+  .tab-close:hover { background:var(--hover); color:var(--ink); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .iconbtn { flex:none; height:32px; min-width:32px; padding:0 6px; border:0; border-radius:8px; background:transparent; font-size:17px; line-height:1; color:var(--muted); display:inline-grid; place-items:center; }
+  .iconbtn:hover:not(:disabled) { background:var(--hover); color:var(--ink); }
+  .iconbtn.on { color:var(--accent); }
+  .toolbar { display:flex; align-items:center; gap:3px; flex-shrink:0; padding:5px 8px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .addrform { flex:1; min-width:90px; height:34px; display:flex; align-items:center; gap:6px; padding:0 4px 0 12px; border:1px solid var(--line); border-radius:17px; background:var(--field); }
+  .addrform:focus-within { border-color:var(--accent); background:var(--panel); }
+  .addrform input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; }
+  .lock { color:var(--muted); font-size:12px; }
+  .pill { flex:none; padding:4px 9px; border-radius:20px; border:1px solid var(--line); color:var(--muted); font-size:11.5px; white-space:nowrap; }
+  .pill.online { color:var(--good); background:var(--good-bg); border-color:transparent; }
+  .pill.busy { color:var(--warn); background:var(--warn-bg); border-color:transparent; }
+  .bar { display:flex; align-items:center; gap:2px; flex-shrink:0; height:30px; padding:0 8px; overflow-x:auto; scrollbar-width:none; background:var(--panel); border-bottom:1px solid var(--line); }
+  .bar.hidden { display:none; }
+  .bookmark { flex:none; border:0; border-radius:7px; padding:4px 9px; background:transparent; color:var(--tab-ink); font-size:12px; white-space:nowrap; }
+  .bookmark:hover { background:var(--hover); color:var(--ink); }
+
+  .screen { position:relative; flex:1; min-height:0; overflow:hidden; display:flex; align-items:center; justify-content:center; background:var(--screen); }
+  #remote { display:none; flex:none; background:#fff; touch-action:none; cursor:default; }
+  #remote.ready { display:block; }
+  #kbd { position:absolute; left:0; top:0; width:2px; height:2px; padding:0; border:0; margin:0; opacity:0; resize:none; overflow:hidden; pointer-events:none; caret-color:transparent; color:transparent; background:transparent; font-size:16px; white-space:pre; }
+  .placeholder { max-width:540px; padding:24px; text-align:center; color:var(--muted); }
+  .placeholder .hero { font-size:52px; line-height:1; margin-bottom:14px; }
+  .placeholder h1 { margin:0 0 10px; color:var(--ink); font-size:25px; letter-spacing:-.6px; }
+  .placeholder p { margin:0 0 18px; line-height:1.55; }
+  .primary { border:0; border-radius:10px; padding:10px 18px; background:var(--accent); color:var(--accent-ink); font-weight:700; }
+  .primary:hover:not(:disabled) { filter:brightness(1.08); }
+  .ghost { border:1px solid var(--line); border-radius:10px; padding:9px 14px; background:var(--panel); }
+  .ghost:hover { background:var(--hover); }
+  .overlay { position:absolute; inset:0; z-index:4; display:none; place-items:center; padding:20px; background:#0d151c80; }
+  .overlay.visible { display:grid; }
+  .overlay .card { max-width:420px; padding:18px 22px; border-radius:14px; background:var(--panel); color:var(--ink); box-shadow:var(--shadow); text-align:center; }
+  .overlay .card p { margin:6px 0 14px; color:var(--muted); line-height:1.5; }
+  .toast { position:absolute; left:50%; bottom:14px; z-index:8; transform:translateX(-50%); max-width:min(92%,560px); padding:9px 14px; border-radius:10px; background:var(--toast); color:#fff; box-shadow:0 6px 30px #0004; display:none; }
+  .toast.visible { display:block; }
+  .downloads { position:absolute; right:12px; bottom:12px; z-index:6; width:min(94%,340px); max-height:260px; overflow:auto; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:var(--shadow); display:none; }
+  .downloads.visible { display:block; }
+  .downloads h3 { margin:0 0 6px; font-size:15px; }
+  .downloads a { display:block; padding:6px 0; color:var(--accent); word-break:break-word; }
+  .downloads .empty { color:var(--muted); font-size:12.5px; margin:4px 0 8px; }
+
+  .footer { display:flex; justify-content:space-between; gap:12px; flex-shrink:0; height:24px; padding:4px 10px; background:var(--panel); border-top:1px solid var(--line); color:var(--muted); font-size:11.5px; white-space:nowrap; overflow:hidden; }
+  .footer span { overflow:hidden; text-overflow:ellipsis; }
+  .footer button { border:0; padding:0; background:none; color:var(--accent); font-size:11.5px; }
+
+  .modalbg { position:fixed; inset:0; z-index:10; display:none; place-items:center; padding:16px; background:#0d151c70; }
   .modalbg.visible { display:grid; }
-  .modal { background:white; width:min(100%,510px); box-shadow:0 14px 60px #16212a45; border-radius:17px; padding:25px; }
-  .modal h2 { margin:0 0 8px; font-size:22px; }
-  .modal p { color:var(--muted); line-height:1.5; margin:5px 0 17px; }
-  .modal label { font-weight:650; display:block; margin:15px 0 5px; font-size:13px; }
-  .field { width:100%; border:1px solid #c6d2dc; border-radius:9px; padding:12px; outline-color:var(--accent); }
-  .tip { background:#f3f7f6; border:1px solid #dce9e5; padding:11px 12px; border-radius:9px; font-size:12px; color:#53646c; margin-top:15px; }
-  .row { display:flex; gap:9px; align-items:center; justify-content:space-between; margin-top:17px; }
-  .ghost { background:white; border:1px solid var(--line); padding:10px 14px; border-radius:10px; }
-  .downloads { position:absolute; right:16px; bottom:16px; z-index:6; width:min(94%,330px); max-height:225px; overflow:auto; background:white; padding:13px; border:1px solid #d2dee5; border-radius:12px; box-shadow:0 8px 40px #0002; display:none; }
-  .downloads a { color:var(--accent); word-break:break-word; display:block; padding:6px 0; }
-  .downloads h3 { margin:0 0 8px; }
-  @media(max-width:650px){ .brand .name{display:none} .statuspill{display:none} .tab{width:120px;min-width:80px} .titlebar{gap:6px;padding-left:8px} .toolbar{gap:2px;padding:7px 6px} .bar{padding:4px 6px} }
+  .modal { width:min(100%,500px); max-height:calc(100vh - 32px); overflow:auto; padding:22px 24px; border-radius:16px; background:var(--panel); color:var(--ink); box-shadow:var(--shadow); }
+  .modal h2 { margin:0 0 6px; font-size:20px; }
+  .modal p { margin:4px 0 12px; color:var(--muted); line-height:1.5; white-space:pre-wrap; word-break:break-word; }
+  .modal label { display:block; margin:12px 0 5px; font-size:13px; font-weight:650; }
+  .field { width:100%; padding:11px; border:1px solid var(--line); border-radius:9px; background:var(--field); outline-color:var(--accent); }
+  .tip { margin-top:14px; padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:var(--field); color:var(--muted); font-size:12px; line-height:1.45; }
+  .error { margin-top:10px; color:#c0392b; font-size:13px; min-height:1em; }
+  .row { display:flex; justify-content:flex-end; align-items:center; gap:9px; margin-top:16px; }
+  .menu { position:fixed; z-index:9; top:84px; right:8px; width:250px; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:var(--shadow); display:none; }
+  .menu.visible { display:block; }
+  .menu button, .menu label { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:8px 10px; border:0; border-radius:8px; background:transparent; text-align:left; font-size:13px; cursor:pointer; }
+  .menu button:hover, .menu label:hover { background:var(--hover); }
+  .menu select { border:1px solid var(--line); border-radius:7px; padding:3px 4px; background:var(--field); font-size:12.5px; }
+  .menu hr { border:0; border-top:1px solid var(--line); margin:5px 2px; }
+  .menu .note { padding:4px 10px 6px; color:var(--muted); font-size:11.5px; line-height:1.4; }
+  @media (max-width:640px) { .brand .name, .pill, #starButton, #homeButton { display:none; } .tab { flex-basis:130px; } }
 </style>
 </head>
 <body>
@@ -66,281 +117,823 @@
   <header class="titlebar">
     <div class="brand"><span class="logo">C</span><span class="name">Cedar</span></div>
     <div id="tabs" class="tabs" role="tablist" aria-label="Remote browser tabs"></div>
-    <button class="smallbtn" id="addTab" title="New tab (Ctrl+T)" aria-label="New tab">＋</button>
+    <button class="iconbtn" id="newTabButton" title="New tab" aria-label="New tab">＋</button>
   </header>
   <div class="toolbar">
-    <button class="smallbtn" id="goBack" title="Back (Alt+Left)" aria-label="Back">←</button>
-    <button class="smallbtn" id="goForward" title="Forward (Alt+Right)" aria-label="Forward">→</button>
-    <button class="smallbtn" id="reload" title="Reload (Ctrl+R)" aria-label="Reload">↻</button>
-    <button class="smallbtn" id="goHome" title="Home" aria-label="Home">⌂</button>
-    <form class="addrform" id="addressForm" autocomplete="off"><span aria-hidden="true">⌕</span>
-      <input type="text" id="address" spellcheck="false" aria-label="Website address or search" placeholder="Search or enter website address" autocomplete="off">
-      <button type="submit">Go</button>
+    <button class="iconbtn" id="backButton" title="Back (Alt+Left)" aria-label="Back" disabled>←</button>
+    <button class="iconbtn" id="forwardButton" title="Forward (Alt+Right)" aria-label="Forward" disabled>→</button>
+    <button class="iconbtn" id="reloadButton" title="Reload (Ctrl+R)" aria-label="Reload">↻</button>
+    <button class="iconbtn" id="homeButton" title="Home" aria-label="Home">⌂</button>
+    <form class="addrform" id="addressForm" autocomplete="off">
+      <span class="lock" aria-hidden="true">⌕</span>
+      <input id="address" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Address or search" placeholder="Search Google or type an address">
     </form>
-    <button class="smallbtn" id="star" title="Bookmark this page" aria-label="Bookmark">☆</button>
-    <span id="connectionStatus" class="statuspill">Offline</span>
-    <button class="smallbtn" id="settings" title="Server connection settings" aria-label="Settings">⚙</button>
+    <button class="iconbtn" id="starButton" title="Bookmark this page" aria-label="Bookmark this page">☆</button>
+    <button class="iconbtn" id="soundButton" title="Sound" aria-label="Sound" hidden>🔈</button>
+    <span class="pill" id="statusPill">Offline</span>
+    <button class="iconbtn" id="menuButton" title="Menu" aria-label="Menu" aria-haspopup="true">⋮</button>
   </div>
   <nav class="bar" id="bookmarks" aria-label="Bookmarks"></nav>
   <main class="screen" id="screen">
-    <canvas id="remote" width="1280" height="720" tabindex="0" aria-label="Remote browser display. Click to interact; type on your keyboard."></canvas>
-    <section id="placeholder" class="placeholder">
+    <canvas id="remote" width="1280" height="720" aria-label="Remote web page. Click to use it, then type on your keyboard."></canvas>
+    <textarea id="kbd" aria-label="Keyboard input for the remote page" autocomplete="off" autocapitalize="off" spellcheck="false" tabindex="-1"></textarea>
+    <section class="placeholder" id="placeholder">
       <div class="hero">🌲</div>
-      <h1>Welcome to Cedar Remote Browser</h1>
-      <p>One HTML interface, real Chromium running on your Render server. No iframes. Connect to begin browsing.</p>
+      <h1>Cedar remote browser</h1>
+      <p>Websites run in Chromium on your Render server. This page only shows the picture it sends and passes your clicks and typing back. No iframe, and this file never fetches the websites itself.</p>
       <button class="primary" id="connectStart">Connect to Render</button>
     </section>
-    <aside class="downloads" id="downloadPanel"><h3>Downloads</h3><div id="downloadLinks"></div><button class="ghost" id="hideDownloads">Close</button></aside>
-    <div class="toast" id="toast" role="status"></div>
+    <div class="overlay" id="overlay"><div class="card"><strong id="overlayTitle"></strong><p id="overlayText"></p><button class="primary" id="overlayButton"></button></div></div>
+    <aside class="downloads" id="downloadPanel" aria-label="Downloads"><h3>Downloads</h3><div class="empty" id="downloadEmpty">Files the remote page downloads appear here. Links work for 15 minutes.</div><div id="downloadLinks"></div><button class="ghost" id="hideDownloads">Close</button></aside>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </main>
-  <footer class="footer"><span id="footerMessage">Remote websites are rendered as images in this HTML interface.</span><span><button id="downloadButton">Downloads</button> · <span id="frameLabel">No remote session</span></span></footer>
+  <footer class="footer"><span id="footerMessage">Not connected.</span><span><button id="downloadsButton">Downloads</button> · <span id="statsLabel">no picture</span></span></footer>
 </div>
-<div class="modalbg" id="modalbg" role="presentation">
-  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <h2 id="modalTitle">Connect Cedar Browser</h2>
-    <p>Deploy the server in the ZIP to Render. Enter your Render URL and the private password you set in the Render dashboard.</p>
-    <label for="serverUrl">Render server URL</label>
-    <input class="field" id="serverUrl" type="url" inputmode="url" spellcheck="false" placeholder="https://your-service.onrender.com">
-    <label for="serverPassword">Your BROWSER_PASSWORD</label>
-    <input class="field" id="serverPassword" type="password" placeholder="Private password" autocomplete="off">
-    <div class="tip">Actual website pages run on Render, but local Chrome extensions may still access this interface, entered addresses, and connection details. Do not use this to evade device policies. Remote browsing sessions reset on disconnect.</div>
-    <div class="row"><button class="ghost" id="closeModal">Cancel</button><button class="primary" id="connectButton">Connect to browser</button></div>
+
+<div class="modalbg" id="connectModal" role="presentation">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="connectTitle">
+    <h2 id="connectTitle">Connect to your Cedar server</h2>
+    <p>Enter your Render service address and the BROWSER_PASSWORD you set in the Render dashboard.</p>
+    <label for="serverUrl">Server address</label>
+    <input class="field" id="serverUrl" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://your-service.onrender.com">
+    <label for="serverPassword">Password</label>
+    <input class="field" id="serverPassword" type="password" autocomplete="off" placeholder="BROWSER_PASSWORD">
+    <div class="error" id="connectError" role="alert"></div>
+    <div class="tip">Pages run on the server, so websites see the server's address, not yours. This page itself is still an ordinary page on your Chromebook: extensions and device policies can see it, what you type into it, and the server address. The password is kept only in memory and is never saved.</div>
+    <div class="row"><button class="ghost" id="connectCancel">Cancel</button><button class="primary" id="connectButton">Connect</button></div>
   </section>
 </div>
-<input id="fileUpload" type="file" hidden>
+<div class="modalbg" id="dialogModal" role="presentation">
+  <section class="modal" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle">This page says</h2>
+    <p id="dialogMessage"></p>
+    <input class="field" id="dialogInput" type="text" hidden>
+    <div class="row"><button class="ghost" id="dialogCancel">Cancel</button><button class="primary" id="dialogOk">OK</button></div>
+  </section>
+</div>
+<div class="modalbg" id="uploadModal" role="presentation">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+    <h2 id="uploadTitle">Upload a file</h2>
+    <p id="uploadText">The page asked for a file. Choose one from your Chromebook to send it to the remote browser.</p>
+    <div class="error" id="uploadError"></div>
+    <div class="row"><button class="ghost" id="uploadCancel">Cancel</button><button class="primary" id="uploadChoose">Choose file…</button></div>
+  </section>
+</div>
+<div class="menu" id="menu" role="menu">
+  <label>Picture
+    <select id="qualitySelect" aria-label="Picture quality">
+      <option value="high">Sharp</option>
+      <option value="balanced">Balanced</option>
+      <option value="low">Data saver (about half the data)</option>
+    </select>
+  </label>
+  <button id="bookmarksToggle" role="menuitemcheckbox">Bookmarks bar <span id="bookmarksState"></span></button>
+  <button id="fullscreenButton" role="menuitem">Full screen <span>F11</span></button>
+  <button id="themeButton" role="menuitem">Theme <span id="themeState"></span></button>
+  <hr>
+  <button id="connectionButton" role="menuitem">Server &amp; password…</button>
+  <button id="endButton" role="menuitem">End session (close all tabs)</button>
+  <div class="note">Watching video uses roughly 1–1.6 GB per hour on Balanced. Render bills bandwidth beyond your plan's monthly allowance; the status bar shows what this session has used.</div>
+  <div class="note" id="menuNote">Shortcuts: Ctrl+L address bar · Alt+←/→ back/forward · Ctrl+R reload. In full screen, Ctrl+T / Ctrl+W / Ctrl+Tab work on remote tabs.</div>
+</div>
+<input id="fileInput" type="file" hidden>
+
 <script>
 (() => {
   'use strict';
+  // Cedar viewer 2.2 — one self-contained file. It talks only to your Cedar server over one WebSocket.
+  // The remote page arrives as JPEG pictures that are painted on the <canvas>; there is no iframe
+  // and this file never downloads the websites you visit.
+  const VERSION = '2.2.0';
   const $ = id => document.getElementById(id);
   const canvas = $('remote'), ctx = canvas.getContext('2d', { alpha: false });
-  const screen = $('screen');
-  const defaults = [
+  const screenEl = $('screen'), kbd = $('kbd'), addressInput = $('address');
+
+  // ── small storage helpers (the password is never stored) ──
+  const store = {
+    get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch { return fallback; } },
+    set(key, value) { try { localStorage.setItem(key, value); } catch {} },
+    sget(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
+    sset(key, value) { try { if (value === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch {} },
+  };
+  const DEFAULT_BOOKMARKS = [
     { title: 'TikTok', url: 'https://www.tiktok.com/' },
     { title: 'YouTube', url: 'https://www.youtube.com/' },
     { title: 'Google', url: 'https://www.google.com/' },
-    { title: 'Example', url: 'https://example.com/' }
+    { title: 'Wikipedia', url: 'https://www.wikipedia.org/' },
+    { title: 'Example', url: 'https://example.com/' },
   ];
-  function getStored(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch { return fallback; } }
-  function saveStored(key, value) { try { localStorage.setItem(key, value); } catch {} }
   let bookmarks;
-  try { bookmarks = JSON.parse(getStored('cedar_bookmarks_v2', 'null')) || defaults; }
-  catch { bookmarks = defaults; }
-  if (!Array.isArray(bookmarks)) bookmarks = defaults;
-  let ws = null, session = null, serverBase = '', drawing = false, frameCount = 0, shown = false;
-  let toastTimer = 0, lastMove = 0, pendingUpload = null;
-  const hosted = location.protocol === 'https:' || location.protocol === 'http:';
-  $('serverUrl').value = getStored('cedar_server_v2', hosted ? location.origin : '');
+  try { bookmarks = JSON.parse(store.get('cedar_bookmarks_v2', 'null')); } catch { bookmarks = null; }
+  if (!Array.isArray(bookmarks)) bookmarks = DEFAULT_BOOKMARKS.slice();
+  bookmarks = bookmarks.filter(b => b && typeof b.url === 'string' && /^https?:\/\//i.test(b.url)).map(b => ({ title: String(b.title || b.url).slice(0, 40), url: b.url }));
 
-  function toast(text) {
-    $('toast').textContent = String(text);
-    $('toast').style.display = 'block';
+  // ── state ──
+  let ws = null, connected = false, state = null, serverBase = '', password = '';
+  let reconnectTimer = 0, reconnectDelay = 1000, reconnectAllowed = false, lastMessageAt = 0, pingTimer = 0;
+  let limits = { tabs: 8, uploadBytes: 100 * 1024 * 1024 };
+  let pendingFrame = null, decoding = false, frameW = 1280, frameH = 720, shown = false;
+  let sentViewport = { width: 0, height: 0 }, resizeTimer = 0;
+  let toastTimer = 0, currentDialog = null, uploadRequest = null, pausedReason = '';
+  const pressed = new Map();
+  const stats = { frames: 0, bytes: 0, fps: 0, rate: 0, rtt: 0, total: 0 };
+  const audio = { available: false, on: store.get('cedar_sound', '1') === '1', ctx: null, decoder: null, next: 0, ts: 0, decoded: 0, played: 0 };
+  let quality = store.get('cedar_quality', 'balanced');
+  if (!['high', 'balanced', 'low'].includes(quality)) quality = 'balanced';
+  let showBookmarks = store.get('cedar_bookmarks_bar', '1') === '1';
+  let theme = store.get('cedar_theme', 'auto');
+  // For automated tests: read-only counters.
+  window.__cedar = { stats, audio, get connected() { return connected; }, get state() { return state; }, get frame() { return { width: frameW, height: frameH, shown }; } };
+
+  // ── UI helpers ──
+  function toast(text, ms = 4500) {
+    const el = $('toast');
+    el.textContent = String(text);
+    el.classList.add('visible');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 4800);
+    toastTimer = setTimeout(() => el.classList.remove('visible'), ms);
   }
-  function status(text, online = false) {
-    $('connectionStatus').textContent = text;
-    $('connectionStatus').classList.toggle('online', online);
-    $('footerMessage').textContent = online ? 'Connected to independent remote Chromium. Local interface is still inspectable.' : text;
+  function setStatus(text, kind) {
+    const pill = $('statusPill');
+    pill.textContent = text;
+    pill.classList.toggle('online', kind === 'online');
+    pill.classList.toggle('busy', kind === 'busy');
   }
-  function showModal() { $('modalbg').classList.add('visible'); setTimeout(() => $('serverPassword').focus(), 20); }
-  function hideModal() { $('modalbg').classList.remove('visible'); }
-  function send(payload) {
-    if (ws && ws.readyState === WebSocket.OPEN && session !== null) ws.send(JSON.stringify(payload));
-    else toast('Connect to your Render server first.');
+  function setFooter(text) { $('footerMessage').textContent = text; }
+  function showModal(id) { $(id).classList.add('visible'); }
+  function hideModal(id) { $(id).classList.remove('visible'); }
+  function openConnect(message) {
+    $('connectError').textContent = message || '';
+    if (!$('serverUrl').value) $('serverUrl').value = store.get('cedar_server_v2', /^https?:$/.test(location.protocol) ? location.origin : '');
+    showModal('connectModal');
+    setTimeout(() => ($('serverUrl').value ? $('serverPassword') : $('serverUrl')).focus(), 30);
   }
-  function serverToWs(value) {
-    const u = new URL(value.trim());
-    if (!['https:', 'http:'].includes(u.protocol)) throw Error('Enter an https:// Render server address.');
+  function showOverlay(title, text, buttonText, action) {
+    $('overlayTitle').textContent = title;
+    $('overlayText').textContent = text;
+    const b = $('overlayButton');
+    b.hidden = !buttonText;
+    b.textContent = buttonText || '';
+    b.onclick = action || null;
+    $('overlay').classList.add('visible');
+  }
+  function hideOverlay() { $('overlay').classList.remove('visible'); }
+  function applyTheme() {
+    if (theme === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', theme);
+    $('themeState').textContent = theme === 'auto' ? 'Automatic' : theme === 'dark' ? 'Dark' : 'Light';
+  }
+
+  // ── connection ──
+  function wsUrl(value) {
+    let text = String(value || '').trim();
+    if (!/^[a-z]+:\/\//i.test(text)) text = 'https://' + text;
+    const u = new URL(text);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Enter the https:// address of your Render service.');
+    serverBase = u.origin;
     u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
     u.pathname = '/ws'; u.search = ''; u.hash = '';
     return u.href;
   }
-  function connect() {
-    const address = $('serverUrl').value.trim();
-    const password = $('serverPassword').value;
-    if (!address || !password) { toast('Enter your Render URL and password.'); return; }
+  function resumeKey() { return 'cedar_resume:' + serverBase; }
+  function viewportWanted() {
+    const w = Math.floor(screenEl.clientWidth), h = Math.floor(screenEl.clientHeight);
+    return { width: Math.max(320, Math.min(1920, w)) & ~1, height: Math.max(240, Math.min(1200, h)) & ~1 };
+  }
+  function connect(fromUser) {
+    const address = $('serverUrl').value.trim() || store.get('cedar_server_v2', '');
     let endpoint;
-    try { endpoint = serverToWs(address); } catch (e) { toast(e.message); return; }
-    if (ws) ws.close();
-    ws = new WebSocket(endpoint);
-    ws.binaryType = 'arraybuffer'; session = null;
-    serverBase = new URL(address).origin;
-    saveStored('cedar_server_v2', serverBase); // Never store password.
-    status('Connecting…');
+    try { endpoint = wsUrl(address); } catch (e) { openConnect(e.message || 'That server address is not valid.'); return; }
+    const typed = $('serverPassword').value;
+    if (typed) password = typed;
+    const resume = store.sget(resumeKey());
+    if (!password && !resume) { openConnect('Enter the password.'); return; }
+    if (fromUser) { ensureAudioContext(); reconnectDelay = 1000; }
+    clearTimeout(reconnectTimer);
+    if (ws) { const old = ws; ws = null; try { old.close(1000, 'Reconnecting'); } catch {} }
+    connected = false;
+    store.set('cedar_server_v2', serverBase);
+    setStatus('Connecting…', 'busy');
+    setFooter('Connecting to ' + serverBase + ' …');
     $('connectButton').disabled = true;
-    ws.onopen = () => { ws.send(JSON.stringify({ type: 'auth', password })); $('serverPassword').value = ''; };
-    ws.onmessage = async event => {
-      if (typeof event.data !== 'string') return showFrame(event.data);
+    let socket;
+    try { socket = new WebSocket(endpoint); } catch (e) { $('connectButton').disabled = false; openConnect('Could not open a connection: ' + e.message); return; }
+    ws = socket;
+    socket.binaryType = 'arraybuffer';
+    socket.onopen = () => {
+      if (ws !== socket) return;
+      lastMessageAt = Date.now();
+      sentViewport = viewportWanted();
+      socket.send(JSON.stringify({ type: 'auth', v: 2, client: 'cedar-viewer/' + VERSION, password: password || undefined, resume: resume || undefined,
+        viewport: sentViewport, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language,
+        dark: matchMedia('(prefers-color-scheme: dark)').matches, prefs: { quality }, audio: audio.on && canPlayAudio() }));
+    };
+    socket.onmessage = event => {
+      if (ws !== socket) return;
+      lastMessageAt = Date.now();
+      if (typeof event.data !== 'string') return onBinary(event.data);
       let msg;
       try { msg = JSON.parse(event.data); } catch { return; }
-      if (msg.type === 'ready') {
-        session = { tabs: [], activeId: null, viewport: { width: 1280, height: 720 } };
-        status('Connected', true); hideModal(); toast('Remote Chromium connected.');
-      } else if (msg.type === 'state') {
-        session = msg; renderTabs(); updateAddress(); fitCanvas();
-      } else if (msg.type === 'error') { toast(msg.message || 'Server error'); }
-      else if (msg.type === 'download') addDownload(msg);
-      else if (msg.type === 'dialog') replyDialog(msg);
-      else if (msg.type === 'upload') openUpload(msg);
+      onMessage(msg);
     };
-    ws.onerror = () => toast('Connection failed. Verify the Render URL and server status.');
-    ws.onclose = () => {
-      session = null; shown = false; status('Disconnected');
-      $('frameLabel').textContent = 'No remote session';
-      $('remote').style.display = 'none'; $('placeholder').style.display = 'block';
-      $('connectButton').disabled = false;
-    };
+    socket.onerror = () => {};
+    socket.onclose = event => { if (ws === socket) onClosed(event); };
   }
-  function renderTabs() {
-    const root = $('tabs'); root.replaceChildren();
-    if (!session) return;
-    for (const tab of session.tabs) {
-      const el = document.createElement('div');
-      el.className = 'tab' + (tab.id === session.activeId ? ' active' : '');
-      el.setAttribute('role', 'tab'); el.tabIndex = 0;
-      el.setAttribute('aria-selected', String(tab.id === session.activeId));
-      const dot = document.createElement('span'); dot.textContent = '●'; dot.style.fontSize = '8px'; dot.style.color = '#429083';
-      const title = document.createElement('span'); title.className = 'tab-title'; title.textContent = tab.title || 'New tab';
-      const close = document.createElement('button'); close.className = 'tab-close'; close.textContent = '×'; close.title = 'Close tab';
-      close.onclick = ev => { ev.stopPropagation(); send({ type: 'closeTab', id: tab.id }); };
-      el.onclick = () => send({ type: 'switchTab', id: tab.id });
-      el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); send({ type: 'switchTab', id: tab.id }); } };
-      el.append(dot, title, close); root.append(el);
+  function onClosed(event) {
+    ws = null;
+    const wasConnected = connected;
+    connected = false;
+    clearInterval(pingTimer);
+    releaseKeys(false);
+    $('connectButton').disabled = false;
+    setStatus('Offline');
+    const code = event.code;
+    const reason = {
+      4401: 'Wrong password.', 4402: 'Too many wrong passwords. Wait a little and try again.', 4403: 'Your previous session has ended. Enter the password to start a new one.',
+      4408: 'This browser was opened in another window or tab.', 4409: 'All browser sessions on this server are in use.', 1011: 'Chromium could not start on the server. Check the Render logs.',
+    }[code];
+    if (code === 4401 || code === 4402 || code === 4403) {
+      if (code !== 4402) { password = ''; store.sset(resumeKey(), null); }
+      reconnectAllowed = false;
+      setFooter(reason);
+      openConnect(reason);
+      return;
+    }
+    if (code === 4408) {
+      reconnectAllowed = false;
+      setFooter(reason);
+      showOverlay('Opened somewhere else', reason + ' Only one window can control the remote browser at a time.', 'Use it here', () => { hideOverlay(); connect(true); });
+      return;
+    }
+    if (code === 1000 && event.reason === 'Session ended') {
+      reconnectAllowed = false;
+      store.sset(resumeKey(), null);
+      resetScreen('The remote browser session was closed.');
+      return;
+    }
+    if (code === 4409 || code === 1011) { reconnectAllowed = false; setFooter(reason); openConnect(reason); return; }
+    // Network problem, server restart, or Chromium restart: try again automatically.
+    if (reconnectAllowed && (password || store.sget(resumeKey()))) {
+      const wait = code === 1012 ? Math.max(reconnectDelay, 3000) : reconnectDelay;
+      setStatus('Reconnecting…', 'busy');
+      setFooter('Connection lost (' + code + '). Reconnecting in ' + Math.round(wait / 1000) + ' s …');
+      if (shown) showOverlay('Reconnecting…', code === 1012 ? 'The server is restarting. Your tabs come back if the restart is quick.' : 'The connection dropped. Your tabs are kept on the server for a few minutes.', 'Try now', () => { hideOverlay(); connect(false); });
+      reconnectTimer = setTimeout(() => connect(false), wait);
+      reconnectDelay = Math.min(15000, reconnectDelay * 2);
+    } else {
+      setFooter(wasConnected ? 'Disconnected.' : 'Could not connect. Check the address and that the Render service is Live.');
+      if (!wasConnected) openConnect('Could not connect (' + code + '). Check the address, and that the service shows “Live” in Render.');
     }
   }
-  function updateAddress() {
-    if (!session) return;
-    const active = session.tabs.find(t => t.id === session.activeId);
-    if (document.activeElement !== $('address')) $('address').value = session.address || '';
-    $('star').textContent = bookmarks.some(b => b.url === (active && active.url)) ? '★' : '☆';
+  function resetScreen(message) {
+    state = null; shown = false; pendingFrame = null;
+    canvas.classList.remove('ready');
+    $('placeholder').style.display = '';
+    hideOverlay();
+    renderTabs(); updateToolbar();
+    setFooter(message || 'Not connected.');
+    $('statsLabel').textContent = 'no picture';
   }
-  function fitCanvas() {
-    if (!session) return;
-    const width = session.viewport.width, height = session.viewport.height;
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-    const scale = Math.min(screen.clientWidth / width, screen.clientHeight / height);
-    canvas.style.width = Math.max(1, Math.floor(width * scale)) + 'px';
-    canvas.style.height = Math.max(1, Math.floor(height * scale)) + 'px';
+  function sendRaw(payload) {
+    if (ws && ws.readyState === 1 && connected) { ws.send(JSON.stringify(payload)); return true; }
+    return false;
   }
-  async function showFrame(bytes) {
-    if (!session || drawing) return;
-    drawing = true;
+  function send(payload) {
+    if (sendRaw(payload)) return true;
+    toast(ws ? 'Still connecting…' : 'Connect to your Cedar server first.');
+    return false;
+  }
+  function onMessage(msg) {
+    switch (msg.type) {
+      case 'ready':
+        connected = true; reconnectAllowed = true; reconnectDelay = 1000;
+        if (msg.resume) store.sset(resumeKey(), msg.resume);
+        if (msg.limits) limits = Object.assign(limits, msg.limits);
+        audio.available = !!msg.audio && canPlayAudio();
+        $('soundButton').hidden = !audio.available;
+        updateSoundButton();
+        hideModal('connectModal'); hideOverlay();
+        $('serverPassword').value = '';
+        setStatus('Connected', 'online');
+        setFooter(msg.resumed ? 'Reconnected — your tabs are as you left them.' : 'Connected. Chromium is opening your home page…');
+        clearInterval(pingTimer);
+        pingTimer = setInterval(heartbeat, 4000);
+        sentViewport = { width: 0, height: 0 };
+        scheduleResize(0);
+        sendRaw({ type: 'visible', value: !document.hidden });
+        if (document.activeElement === document.body || !document.activeElement) focusKeyboard();
+        break;
+      case 'state':
+        state = msg; renderTabs(); updateToolbar();
+        break;
+      case 'notice': toast(msg.message || ''); break;
+      case 'error': toast(msg.message || 'Server error'); if (!connected) $('connectError').textContent = msg.message || ''; break;
+      case 'pong': if (typeof msg.t === 'number') stats.rtt = Math.round(performance.now() - msg.t); break;
+      case 'cursor': setCursor(msg.value); break;
+      case 'clipboard': writeClipboard(msg.text); break;
+      case 'dialog': showRemoteDialog(msg); break;
+      case 'dialogClosed': if (currentDialog && currentDialog.id === msg.id) { currentDialog = null; hideModal('dialogModal'); toast('The page closed its message.'); } break;
+      case 'upload': showUpload(msg); break;
+      case 'download': addDownload(msg); break;
+      case 'audio': audio.available = !!msg.available && canPlayAudio(); $('soundButton').hidden = !audio.available; updateSoundButton(); break;
+      case 'paused':
+        pausedReason = msg.reason || '';
+        if (pausedReason) showOverlay('Paused to save data', 'Nothing was clicked or typed for a while, so the picture and sound were paused.', 'Continue', () => { hideOverlay(); sendRaw({ type: 'resume' }); focusKeyboard(); });
+        else hideOverlay();
+        break;
+    }
+  }
+  function heartbeat() {
+    if (!ws || ws.readyState !== 1) return;
+    if (Date.now() - lastMessageAt > 10000) { try { ws.close(4000, 'No answer'); } catch {} onClosed({ code: 1006, reason: '' }); return; }
+    sendRaw({ type: 'ping', t: performance.now() });
+  }
+
+  // ── picture ──
+  function onBinary(buffer) {
+    const u8 = new Uint8Array(buffer), n = u8.length;
+    stats.bytes += n; stats.total += n;
+    if (n >= 2 && u8[n - 2] === 0xce && u8[n - 1] === 0x02) return onAudioPacket(u8.subarray(0, n - 2));
+    let frame;
+    if (n > 11 && u8[n - 2] === 0xce && u8[n - 1] === 0x01) {
+      const view = new DataView(buffer, n - 11, 11);
+      frame = { jpeg: u8.subarray(0, n - 11), seq: view.getUint32(0), width: view.getUint16(4), height: view.getUint16(6) };
+    } else {
+      frame = { jpeg: u8, seq: 0, width: 0, height: 0 };
+    }
+    pendingFrame = frame;                 // a newer picture always replaces one that is still waiting
+    if (!decoding) void decodeLoop();
+  }
+  async function decodeLoop() {
+    decoding = true;
     try {
-      const frame = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
-      if (session) {
-        fitCanvas(); ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
-        if (!shown) { canvas.style.display = 'block'; $('placeholder').style.display = 'none'; shown = true; }
-        frameCount++;
-        $('frameLabel').textContent = 'Remote image stream · ' + frameCount + ' frames';
+      while (pendingFrame) {
+        const f = pendingFrame;
+        pendingFrame = null;
+        try {
+          const bitmap = await createImageBitmap(new Blob([f.jpeg], { type: 'image/jpeg' }));
+          drawFrame(bitmap, f.width || bitmap.width, f.height || bitmap.height);
+          bitmap.close();
+          stats.frames++;
+        } catch { /* a damaged frame is skipped; the next one replaces it */ }
+        if (f.seq) sendRaw({ type: 'ack', seq: f.seq });
       }
-      frame.close();
-    } catch (e) { if (frameCount === 0) toast('Could not render a remote browser frame.'); }
-    finally { drawing = false; }
+    } finally { decoding = false; }
+  }
+  function drawFrame(bitmap, width, height) {
+    if (!connected && !shown) return;
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    frameW = width; frameH = height;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    if (!shown) {
+      shown = true;
+      canvas.classList.add('ready');
+      $('placeholder').style.display = 'none';
+      setFooter('Connected to ' + serverBase.replace(/^https?:\/\//, '') + '. Click the page to use it; your typing goes to the page.');
+    }
+    layoutCanvas();
+  }
+  function layoutCanvas() {
+    const w = canvas.width, h = canvas.height;
+    const sw = screenEl.clientWidth, sh = screenEl.clientHeight;
+    let scale = Math.min(sw / w, sh / h);
+    if (Math.abs(scale - 1) < 0.004 || (scale > 1 && w * scale - w < 3)) scale = 1;
+    const cw = Math.max(1, Math.round(w * scale)) + 'px', ch = Math.max(1, Math.round(h * scale)) + 'px';
+    if (canvas.style.width !== cw) canvas.style.width = cw;
+    if (canvas.style.height !== ch) canvas.style.height = ch;
+  }
+  function scheduleResize(delay) {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (shown) layoutCanvas();
+      const want = viewportWanted();
+      if (connected && (want.width !== sentViewport.width || want.height !== sentViewport.height)) {
+        sentViewport = want;
+        sendRaw({ type: 'resize', width: want.width, height: want.height });
+      }
+    }, delay === undefined ? 180 : delay);
+  }
+  new ResizeObserver(() => { if (shown) layoutCanvas(); scheduleResize(); }).observe(screenEl);
+  setInterval(() => {
+    stats.fps = stats.frames; stats.rate = stats.bytes; stats.frames = 0; stats.bytes = 0;
+    if (connected) $('statsLabel').textContent = stats.fps + ' fps · ' + (stats.rate >= 1048576 ? (stats.rate / 1048576).toFixed(1) + ' MB/s' : Math.round(stats.rate / 1024) + ' KB/s') + (stats.rtt ? ' · ' + stats.rtt + ' ms' : '') + ' · ' + formatBytes(stats.total) + ' used';
+  }, 1000);
+  function formatBytes(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : n >= 1048576 ? Math.round(n / 1048576) + ' MB' : Math.round(n / 1024) + ' KB'; }
+  const CURSORS = new Set(['default', 'pointer', 'text', 'vertical-text', 'move', 'grab', 'grabbing', 'crosshair', 'help', 'wait', 'progress', 'not-allowed', 'no-drop', 'copy', 'alias', 'cell', 'context-menu', 'col-resize', 'row-resize', 'n-resize', 's-resize', 'e-resize', 'w-resize', 'ne-resize', 'nw-resize', 'se-resize', 'sw-resize', 'ew-resize', 'ns-resize', 'nesw-resize', 'nwse-resize', 'zoom-in', 'zoom-out', 'all-scroll', 'none']);
+  function setCursor(value) { canvas.style.cursor = CURSORS.has(value) ? value : 'default'; }
+
+  // ── sound ──
+  function canPlayAudio() { return typeof window.AudioDecoder === 'function' && typeof window.AudioContext === 'function'; }
+  function ensureAudioContext() {
+    if (!canPlayAudio() || !audio.on) return;
+    if (!audio.ctx) { try { audio.ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; } }
+    if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
+  }
+  function makeDecoder() {
+    audio.decoder = new AudioDecoder({ output: playAudio, error: () => { audio.decoder = null; } });
+    audio.decoder.configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2 });
+    audio.ts = 0;
+  }
+  function onAudioPacket(packet) {
+    if (!audio.on || !audio.ctx || audio.ctx.state !== 'running') return;
+    try {
+      if (!audio.decoder || audio.decoder.state === 'closed') makeDecoder();
+      if (audio.decoder.decodeQueueSize > 25) return;     // falling behind: drop rather than build up delay
+      audio.decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: audio.ts, data: packet }));
+      audio.ts += 20000;
+    } catch { audio.decoder = null; }
+  }
+  function playAudio(data) {
+    try {
+      const c = audio.ctx, frames = data.numberOfFrames, channels = Math.min(2, data.numberOfChannels);
+      const buffer = c.createBuffer(channels, frames, data.sampleRate);
+      for (let ch = 0; ch < channels; ch++) data.copyTo(buffer.getChannelData(ch), { planeIndex: ch, format: 'f32-planar' });
+      audio.decoded++;
+      const now = c.currentTime;
+      if (audio.next < now + 0.015 || audio.next > now + 0.45) audio.next = now + 0.1;   // (re)start with a small cushion
+      const source = c.createBufferSource();
+      source.buffer = buffer;
+      source.connect(c.destination);
+      source.start(audio.next);
+      audio.next += buffer.duration;
+      audio.played++;
+    } catch { /* skip this packet */ }
+    finally { data.close(); }
+  }
+  function updateSoundButton() {
+    const b = $('soundButton');
+    b.textContent = audio.on ? '🔊' : '🔇';
+    b.title = audio.on ? 'Sound on (click to mute)' : 'Sound off (click to unmute)';
+    b.classList.toggle('on', audio.on);
+  }
+  $('soundButton').onclick = () => {
+    audio.on = !audio.on;
+    store.set('cedar_sound', audio.on ? '1' : '0');
+    if (audio.on) ensureAudioContext();
+    else if (audio.decoder) { try { audio.decoder.close(); } catch {} audio.decoder = null; }
+    sendRaw({ type: 'audio', on: audio.on });
+    updateSoundButton();
+  };
+
+  // ── tabs, toolbar, bookmarks ──
+  function activeTab() { return state && state.tabs.find(t => t.id === state.activeId); }
+  function renderTabs() {
+    const root = $('tabs');
+    root.replaceChildren();
+    if (!state) return;
+    for (const tab of state.tabs) {
+      const el = document.createElement('div');
+      el.className = 'tab' + (tab.id === state.activeId ? ' active' : '') + (tab.loading ? ' loading' : '');
+      el.setAttribute('role', 'tab');
+      el.setAttribute('aria-selected', String(tab.id === state.activeId));
+      el.tabIndex = 0;
+      el.title = (tab.title || '') + (tab.url ? '\n' + tab.url : '');
+      const icon = document.createElement('span'); icon.className = 'tab-icon';
+      const title = document.createElement('span'); title.className = 'tab-title'; title.textContent = tab.title || tab.url || 'New tab';
+      const close = document.createElement('button'); close.className = 'tab-close'; close.textContent = '×'; close.title = 'Close tab'; close.setAttribute('aria-label', 'Close tab');
+      close.onclick = ev => { ev.stopPropagation(); send({ type: 'closeTab', id: tab.id }); };
+      el.onclick = () => { if (tab.id !== state.activeId) send({ type: 'switchTab', id: tab.id }); focusKeyboard(); };
+      el.onauxclick = ev => { if (ev.button === 1) { ev.preventDefault(); send({ type: 'closeTab', id: tab.id }); } };
+      el.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); send({ type: 'switchTab', id: tab.id }); } };
+      el.append(icon, title, close);
+      root.append(el);
+      if (tab.id === state.activeId) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    }
+  }
+  function updateToolbar() {
+    const tab = activeTab();
+    $('backButton').disabled = !(state && state.canGoBack);
+    $('forwardButton').disabled = !(state && state.canGoForward);
+    const loading = !!(state && state.loading);
+    $('reloadButton').textContent = loading ? '✕' : '↻';
+    $('reloadButton').title = loading ? 'Stop loading' : 'Reload (Ctrl+R)';
+    if (document.activeElement !== addressInput) addressInput.value = state ? (state.address || '') : '';
+    const marked = !!(tab && tab.url && bookmarks.some(b => b.url === tab.url));
+    $('starButton').textContent = marked ? '★' : '☆';
+    $('starButton').classList.toggle('on', marked);
+    document.title = tab && tab.title ? tab.title + ' — Cedar' : 'Cedar Browser';
   }
   function renderBookmarks() {
-    const root = $('bookmarks'); root.replaceChildren();
-    const heading = document.createElement('span'); heading.textContent = 'Bookmarks:'; heading.style.color = '#7b8c99'; heading.style.fontSize = '12px';
-    root.append(heading);
+    const root = $('bookmarks');
+    root.classList.toggle('hidden', !showBookmarks);
+    $('bookmarksState').textContent = showBookmarks ? 'Shown' : 'Hidden';
+    root.replaceChildren();
     for (const entry of bookmarks) {
-      const b = document.createElement('button'); b.className = 'bookmark'; b.title = entry.url;
-      b.textContent = entry.title; b.onclick = () => send({ type: 'navigate', url: entry.url });
+      const b = document.createElement('button');
+      b.className = 'bookmark'; b.textContent = entry.title; b.title = entry.url + '\n(right-click to remove)';
+      b.onclick = () => { send({ type: 'navigate', url: entry.url }); focusKeyboard(); };
+      b.oncontextmenu = ev => { ev.preventDefault(); bookmarks = bookmarks.filter(x => x !== entry); saveBookmarks(); toast('Removed “' + entry.title + '” from bookmarks.'); };
       root.append(b);
     }
+    if (!bookmarks.length) { const s = document.createElement('span'); s.className = 'bookmark'; s.textContent = 'Use ☆ to bookmark a page.'; root.append(s); }
   }
-  function currentTab() { return session && session.tabs.find(t => t.id === session.activeId); }
-  function bookmarkCurrent() {
-    const tab = currentTab(); if (!tab || !tab.url) { toast('Open a website first.'); return; }
-    if (bookmarks.some(x => x.url === tab.url)) {
-      bookmarks = bookmarks.filter(x => x.url !== tab.url); toast('Bookmark removed.');
-    } else { bookmarks.push({ title: (tab.title || new URL(tab.url).hostname).slice(0, 28), url: tab.url }); toast('Bookmark saved.'); }
-    saveStored('cedar_bookmarks_v2', JSON.stringify(bookmarks)); renderBookmarks(); updateAddress();
-  }
-  function downloadUrl(relative) { return new URL(relative, serverBase).href; }
-  function addDownload(msg) {
-    const link = document.createElement('a');
-    link.textContent = '⬇ ' + msg.filename + ' (' + Math.ceil(msg.size / 1024) + ' KB)';
-    link.href = downloadUrl(msg.href); link.target = '_blank'; link.rel = 'noopener noreferrer';
-    $('downloadLinks').prepend(link); $('downloadPanel').style.display = 'block';
-    toast('Download ready. Click the file name in Downloads.');
-  }
-  function replyDialog(msg) {
-    let accept = true, value = '';
-    if (msg.kind === 'alert') window.alert(msg.message);
-    else if (msg.kind === 'confirm') accept = window.confirm(msg.message);
-    else if (msg.kind === 'prompt') { const r = window.prompt(msg.message, msg.defaultValue || ''); accept = r !== null; value = r || ''; }
-    else accept = false;
-    send({ type: 'dialogReply', id: msg.id, accept, value });
-  }
-  function openUpload(msg) { pendingUpload = msg.id; $('fileUpload').value = ''; $('fileUpload').click(); }
-  $('fileUpload').addEventListener('change', async e => {
-    const file = e.target.files[0]; if (!file || !pendingUpload) return;
-    if (file.size > 5 * 1024 * 1024) { toast('Uploads are limited to 5 MB.'); return; }
-    const id = pendingUpload; pendingUpload = null;
-    const bytes = new Uint8Array(await file.arrayBuffer()); let str = '';
-    for (let p = 0; p < bytes.length; p += 8192) str += String.fromCharCode(...bytes.subarray(p, p + 8192));
-    send({ type: 'fileReply', id, name: file.name, mime: file.type || 'application/octet-stream', data: btoa(str) });
-    toast('Sending selected file to the remote browser.');
+  function saveBookmarks() { store.set('cedar_bookmarks_v2', JSON.stringify(bookmarks)); renderBookmarks(); updateToolbar(); }
+  $('starButton').onclick = () => {
+    const tab = activeTab();
+    if (!tab || !tab.url) { toast('Open a website first.'); return; }
+    if (bookmarks.some(b => b.url === tab.url)) { bookmarks = bookmarks.filter(b => b.url !== tab.url); toast('Bookmark removed.'); }
+    else { let host = ''; try { host = new URL(tab.url).hostname.replace(/^www\./, ''); } catch {} bookmarks.push({ title: (tab.title || host || tab.url).slice(0, 28), url: tab.url }); toast('Bookmarked.'); }
+    saveBookmarks();
+  };
+  $('addressForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const value = addressInput.value.trim();
+    if (!value) return;
+    if (send({ type: 'navigate', url: value })) { addressInput.blur(); focusKeyboard(); }
   });
-  function xy(e) {
+  // select() also focuses in Chrome, so only highlight if the address bar still has focus by then.
+  addressInput.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === addressInput) addressInput.select(); }, 0));
+  addressInput.addEventListener('keydown', e => { if (e.key === 'Escape') { addressInput.value = state ? state.address || '' : ''; addressInput.blur(); focusKeyboard(); } });
+  $('backButton').onclick = () => { send({ type: 'back' }); focusKeyboard(); };
+  $('forwardButton').onclick = () => { send({ type: 'forward' }); focusKeyboard(); };
+  $('reloadButton').onclick = () => { send({ type: state && state.loading ? 'stop' : 'reload' }); focusKeyboard(); };
+  $('homeButton').onclick = () => { send({ type: 'home' }); focusKeyboard(); };
+  $('newTabButton').onclick = () => { send({ type: 'newTab' }); focusKeyboard(); };
+
+  // ── menu ──
+  function toggleMenu(force) {
+    const open = force === undefined ? !$('menu').classList.contains('visible') : force;
+    $('menu').classList.toggle('visible', open);
+    if (open) { const r = $('menuButton').getBoundingClientRect(); $('menu').style.top = Math.round(r.bottom + 4) + 'px'; }
+  }
+  $('menuButton').onclick = e => { e.stopPropagation(); toggleMenu(); };
+  document.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target) && e.target !== $('menuButton')) toggleMenu(false); });
+  $('qualitySelect').value = quality;
+  $('qualitySelect').onchange = () => { quality = $('qualitySelect').value; store.set('cedar_quality', quality); sendRaw({ type: 'prefs', quality }); };
+  $('bookmarksToggle').onclick = () => { showBookmarks = !showBookmarks; store.set('cedar_bookmarks_bar', showBookmarks ? '1' : '0'); renderBookmarks(); };
+  $('themeButton').onclick = () => { theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; store.set('cedar_theme', theme); applyTheme(); };
+  $('fullscreenButton').onclick = () => { toggleMenu(false); toggleFullscreen(); };
+  $('connectionButton').onclick = () => { toggleMenu(false); openConnect(); };
+  $('endButton').onclick = () => {
+    toggleMenu(false);
+    if (!connected) { toast('Not connected.'); return; }
+    if (confirmLocal('Close all remote tabs and forget this session’s cookies and logins?')) sendRaw({ type: 'end' });
+  };
+  function confirmLocal(text) { return window.confirm(text); }
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock().catch(() => {});
+      toast('Full screen. Hold Esc to leave.');
+      focusKeyboard();
+    } catch { toast('Full screen is not available here.'); }
+  }
+
+  // ── keyboard ──
+  function focusKeyboard() {
+    if (!connected || document.querySelector('.modalbg.visible')) return;
+    if (document.activeElement !== kbd) kbd.focus({ preventScroll: true });
+  }
+  function mods(e) { return (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0); }
+  function releaseKeys(notify) {
+    if (notify) for (const k of pressed.values()) sendRaw({ type: 'key', phase: 'up', key: k.key, code: k.code, keyCode: k.keyCode, location: k.location, mods: 0 });
+    pressed.clear();
+  }
+  function keyId(e) { return e.code || e.key; }
+  function localShortcut(e) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, c = e.ctrlKey || e.metaKey;
+    if (c && !e.altKey && k === 'l') { addressInput.focus(); return true; }
+    if (e.altKey && !c && (k === 'ArrowLeft' || k === 'ArrowRight')) { send({ type: k === 'ArrowLeft' ? 'back' : 'forward' }); return true; }
+    if ((c && !e.altKey && !e.shiftKey && k === 'r') || k === 'F5') { send({ type: 'reload' }); return true; }
+    if (c && !e.altKey && !e.shiftKey && k === 't') { send({ type: 'newTab' }); return true; }
+    if (c && !e.altKey && !e.shiftKey && k === 'w') { if (state) send({ type: 'closeTab', id: state.activeId }); return true; }
+    if (c && k === 'Tab' && state && state.tabs.length > 1) {
+      const i = state.tabs.findIndex(t => t.id === state.activeId), n = state.tabs.length;
+      send({ type: 'switchTab', id: state.tabs[(i + (e.shiftKey ? n - 1 : 1)) % n].id }); return true;
+    }
+    if (k === 'F11') { toggleFullscreen(); return true; }
+    return false;
+  }
+  kbd.addEventListener('keydown', e => {
+    if (!connected) return;
+    if (e.isComposing || e.keyCode === 229 || e.key === 'Dead' || e.key === 'Process') return;   // input methods finish in 'input'/'compositionend'
+    if (localShortcut(e)) { e.preventDefault(); return; }
+    const c = e.ctrlKey || e.metaKey, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if ((c && !e.altKey && k === 'v') || (e.shiftKey && !c && k === 'Insert')) return;           // let the browser fire 'paste'
+    if ((c && !e.altKey && (k === 'c' || k === 'x')) || (c && k === 'Insert')) sendRaw({ type: 'copy' });
+    e.preventDefault();
+    pressed.set(keyId(e), { key: e.key, code: e.code, keyCode: e.keyCode, location: e.location });
+    sendRaw({ type: 'key', phase: 'down', key: e.key, code: e.code, keyCode: e.keyCode, location: e.location, repeat: e.repeat, mods: mods(e) });
+  });
+  kbd.addEventListener('keyup', e => {
+    if (!connected || !pressed.has(keyId(e))) return;
+    pressed.delete(keyId(e));
+    e.preventDefault();
+    sendRaw({ type: 'key', phase: 'up', key: e.key, code: e.code, keyCode: e.keyCode, location: e.location, mods: mods(e) });
+  });
+  kbd.addEventListener('blur', () => releaseKeys(true));
+  kbd.addEventListener('paste', e => {
+    e.preventDefault();
+    const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+    if (text) sendRaw({ type: 'text', value: text.slice(0, 100000) });
+  });
+  kbd.addEventListener('compositionend', e => { if (e.data) sendRaw({ type: 'text', value: e.data }); kbd.value = ''; });
+  kbd.addEventListener('input', e => {
+    if (e.isComposing) return;
+    if (kbd.value) { sendRaw({ type: 'text', value: kbd.value }); kbd.value = ''; }
+  });
+  window.addEventListener('keydown', e => {
+    if (e.target === kbd || !connected) return;
+    const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
+    const c = e.ctrlKey || e.metaKey;
+    if (document.querySelector('.modalbg.visible')) return;
+    if ((c && !e.altKey && e.key.toLowerCase() === 'l') || e.key === 'F11' || (!typing && localShortcut(e))) {
+      if (e.key.toLowerCase() === 'l' && c) addressInput.focus();
+      else if (e.key === 'F11') toggleFullscreen();
+      e.preventDefault();
+    }
+  });
+  async function writeClipboard(text) {
+    if (typeof text !== 'string' || !text) return;
+    try { await navigator.clipboard.writeText(text); toast('Copied to your clipboard.', 1800); return; } catch {}
+    const t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.append(t); t.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    t.remove();
+    focusKeyboard();
+    toast(ok ? 'Copied to your clipboard.' : 'Copy was blocked by Chrome. Select the text and try again.', 2200);
+  }
+
+  // ── mouse, touchpad, touch ──
+  let moveQueued = null, moveFrame = 0, wheelQueued = null, wheelFrame = 0, touch = null;
+  function pagePoint(e) {
     const r = canvas.getBoundingClientRect();
-    return { x: Math.min(canvas.width - 1, Math.max(0, Math.round((e.clientX - r.left) * canvas.width / r.width))),
-      y: Math.min(canvas.height - 1, Math.max(0, Math.round((e.clientY - r.top) * canvas.height / r.height))) };
+    const x = (e.clientX - r.left) * frameW / Math.max(1, r.width), y = (e.clientY - r.top) * frameH / Math.max(1, r.height);
+    return { x: Math.round(Math.max(0, Math.min(frameW - 1, x))), y: Math.round(Math.max(0, Math.min(frameH - 1, y))) };
+  }
+  function flushMove() {
+    cancelAnimationFrame(moveFrame); moveFrame = 0;
+    if (moveQueued) { sendRaw(moveQueued); moveQueued = null; }
+  }
+  function flushWheel() {
+    cancelAnimationFrame(wheelFrame); wheelFrame = 0;
+    if (wheelQueued && (wheelQueued.dx || wheelQueued.dy)) sendRaw(wheelQueued);
+    wheelQueued = null;
   }
   canvas.addEventListener('pointerdown', e => {
-    canvas.focus(); canvas.setPointerCapture(e.pointerId);
-    send({ type: 'pointer', phase: 'down', button: e.button === 2 ? 'right' : 'left', ...xy(e) });
+    if (!connected) return;
+    e.preventDefault();
+    toggleMenu(false);
+    focusKeyboard();
+    ensureAudioContext();
+    if (e.pointerType === 'touch') { if (!touch) touch = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, scrolling: false, start: pagePoint(e), at: Date.now() }; return; }
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    flushMove(); flushWheel();
+    sendRaw({ type: 'pointer', phase: 'down', button: e.button, ...pagePoint(e), mods: mods(e) });
   });
-  canvas.addEventListener('pointerup', e => send({ type: 'pointer', phase: 'up', button: e.button === 2 ? 'right' : 'left', ...xy(e) }));
   canvas.addEventListener('pointermove', e => {
-    if (Date.now() - lastMove < 65) return;
-    lastMove = Date.now(); send({ type: 'pointer', phase: 'move', ...xy(e) });
+    if (!connected) return;
+    if (e.pointerType === 'touch') {
+      if (!touch || touch.id !== e.pointerId) return;
+      const dx = e.clientX - touch.lastX, dy = e.clientY - touch.lastY;
+      if (!touch.scrolling && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 8) touch.scrolling = true;
+      if (touch.scrolling) {
+        const scale = frameW / Math.max(1, canvas.getBoundingClientRect().width);
+        if (!wheelQueued) wheelQueued = { type: 'scroll', ...touch.start, dx: 0, dy: 0, mods: 0 };
+        wheelQueued.dx -= dx * scale; wheelQueued.dy -= dy * scale;
+        if (!wheelFrame) wheelFrame = requestAnimationFrame(flushWheel);
+        touch.lastX = e.clientX; touch.lastY = e.clientY;
+      }
+      return;
+    }
+    moveQueued = { type: 'pointer', phase: 'move', ...pagePoint(e), mods: mods(e) };
+    if (!moveFrame) moveFrame = requestAnimationFrame(flushMove);
   });
+  function pointerEnd(e) {
+    if (!connected) return;
+    if (e.pointerType === 'touch') {
+      if (!touch || touch.id !== e.pointerId) return;
+      const t = touch; touch = null;
+      flushWheel();
+      if (!t.scrolling && e.type === 'pointerup') {
+        const p = t.start;
+        sendRaw({ type: 'pointer', phase: 'move', ...p, mods: 0 });
+        sendRaw({ type: 'pointer', phase: 'down', button: 0, ...p, mods: 0 });
+        sendRaw({ type: 'pointer', phase: 'up', button: 0, ...p, mods: 0 });
+      }
+      return;
+    }
+    flushMove();
+    sendRaw({ type: 'pointer', phase: 'up', button: e.button < 0 ? 0 : e.button, ...pagePoint(e), mods: mods(e) });
+  }
+  canvas.addEventListener('pointerup', pointerEnd);
+  canvas.addEventListener('pointercancel', pointerEnd);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('auxclick', e => e.preventDefault());
   canvas.addEventListener('wheel', e => {
-    e.preventDefault(); send({ type: 'scroll', dx: e.deltaX, dy: e.deltaY });
+    e.preventDefault();
+    if (!connected) return;
+    const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? frameH * 0.9 : 1;
+    const p = pagePoint(e);
+    if (!wheelQueued) wheelQueued = { type: 'scroll', x: p.x, y: p.y, dx: 0, dy: 0, mods: mods(e) };
+    wheelQueued.x = p.x; wheelQueued.y = p.y; wheelQueued.mods = mods(e);
+    wheelQueued.dx += e.deltaX * k; wheelQueued.dy += e.deltaY * k;
+    if (!wheelFrame) wheelFrame = requestAnimationFrame(flushWheel);
   }, { passive: false });
-  canvas.addEventListener('paste', e => {
-    const text = e.clipboardData.getData('text/plain');
-    if (text) { e.preventDefault(); send({ type: 'text', value: text.slice(0, 2000) }); }
+
+  // ── remote dialogs, uploads, downloads ──
+  function showRemoteDialog(msg) {
+    currentDialog = msg;
+    const kind = msg.kind;
+    $('dialogTitle').textContent = kind === 'beforeunload' ? 'Leave this page?' : 'This page says';
+    $('dialogMessage').textContent = kind === 'beforeunload' ? 'Changes you made may not be saved.' : (msg.message || '');
+    $('dialogInput').hidden = kind !== 'prompt';
+    $('dialogInput').value = msg.defaultValue || '';
+    $('dialogCancel').hidden = kind === 'alert';
+    $('dialogOk').textContent = kind === 'beforeunload' ? 'Leave' : 'OK';
+    $('dialogCancel').textContent = kind === 'beforeunload' ? 'Stay' : 'Cancel';
+    showModal('dialogModal');
+    setTimeout(() => (kind === 'prompt' ? $('dialogInput') : $('dialogOk')).focus(), 20);
+  }
+  function answerDialog(accept) {
+    if (!currentDialog) return hideModal('dialogModal');
+    sendRaw({ type: 'dialogReply', id: currentDialog.id, accept, value: $('dialogInput').value });
+    currentDialog = null;
+    hideModal('dialogModal');
+    focusKeyboard();
+  }
+  $('dialogOk').onclick = () => answerDialog(true);
+  $('dialogCancel').onclick = () => answerDialog(false);
+  $('dialogInput').addEventListener('keydown', e => { if (e.key === 'Enter') answerDialog(true); if (e.key === 'Escape') answerDialog(false); });
+  $('dialogModal').addEventListener('keydown', e => { if (e.key === 'Escape' && currentDialog && currentDialog.kind !== 'prompt') answerDialog(false); });
+
+  function showUpload(msg) {
+    uploadRequest = msg;
+    $('uploadError').textContent = '';
+    $('uploadText').textContent = 'The page asked for ' + (msg.multiple ? 'one or more files' : 'a file') + '. Choose ' + (msg.multiple ? 'them' : 'it') + ' to send to the remote browser (up to ' + Math.round((msg.maxBytes || limits.uploadBytes) / 1048576) + ' MB).';
+    $('fileInput').multiple = !!msg.multiple;
+    showModal('uploadModal');
+    setTimeout(() => $('uploadChoose').focus(), 20);
+  }
+  function cancelUpload() {
+    if (uploadRequest) sendRaw({ type: 'fileEnd', id: uploadRequest.id, cancel: true });
+    uploadRequest = null;
+    hideModal('uploadModal');
+    focusKeyboard();
+  }
+  $('uploadCancel').onclick = cancelUpload;
+  $('uploadChoose').onclick = () => { $('fileInput').value = ''; $('fileInput').click(); };
+  $('fileInput').addEventListener('cancel', () => { if (uploadRequest) $('uploadError').textContent = 'No file chosen.'; });
+  $('fileInput').addEventListener('change', async () => {
+    const request = uploadRequest, files = Array.from($('fileInput').files || []);
+    if (!request || !files.length) return;
+    const total = files.reduce((s, f) => s + f.size, 0), max = request.maxBytes || limits.uploadBytes;
+    if (total > max) { $('uploadError').textContent = 'Too large: the limit is ' + Math.round(max / 1048576) + ' MB.'; return; }
+    hideModal('uploadModal');
+    uploadRequest = null;
+    toast('Sending ' + (files.length > 1 ? files.length + ' files' : '“' + files[0].name + '”') + ' …', 60000);
+    try {
+      for (const file of files) {
+        if (!sendRaw({ type: 'fileBegin', id: request.id, name: file.name, size: file.size, mime: file.type })) throw new Error('disconnected');
+        for (let at = 0; at < file.size; at += 262144) {
+          const chunk = await file.slice(at, at + 262144).arrayBuffer();
+          while (ws && ws.bufferedAmount > 2097152) await new Promise(r => setTimeout(r, 30));
+          if (!ws || ws.readyState !== 1) throw new Error('disconnected');
+          ws.send(chunk);
+        }
+      }
+      sendRaw({ type: 'fileEnd', id: request.id });
+      toast('File sent to the remote page.', 2500);
+    } catch (e) { toast('Upload stopped: ' + e.message); }
+    focusKeyboard();
   });
-  const keys = new Set(['Enter','Tab','Backspace','Escape','Delete','ArrowLeft','ArrowRight',
-    'ArrowUp','ArrowDown','Home','End','PageUp','PageDown','F5']);
-  window.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey) {
-      if (e.key.toLowerCase() === 'l') { e.preventDefault(); $('address').focus(); $('address').select(); return; }
-      if (e.key.toLowerCase() === 't') { e.preventDefault(); send({ type: 'newTab' }); return; }
-      if (e.key.toLowerCase() === 'w') { e.preventDefault(); send({ type: 'closeTab', id: session && session.activeId }); return; }
-      if (e.key.toLowerCase() === 'r') { e.preventDefault(); send({ type: 'reload' }); return; }
-    }
-    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); send({ type: 'back' }); return; }
-    if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); send({ type: 'forward' }); return; }
-    if (document.activeElement !== canvas || !session) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key.length === 1) {
-      e.preventDefault(); send({ type: 'text', value: e.key });
-    } else if (keys.has(e.key)) {
-      e.preventDefault(); send({ type: 'key', key: e.key });
-    }
-  });
-  $('addressForm').addEventListener('submit', e => {
-    e.preventDefault(); send({ type: 'navigate', url: $('address').value }); canvas.focus();
-  });
-  $('goBack').onclick = () => send({ type: 'back' });
-  $('goForward').onclick = () => send({ type: 'forward' });
-  $('reload').onclick = () => send({ type: 'reload' });
-  $('goHome').onclick = () => send({ type: 'home' });
-  $('star').onclick = bookmarkCurrent;
-  $('addTab').onclick = () => send({ type: 'newTab' });
-  $('settings').onclick = showModal;
-  $('connectStart').onclick = showModal;
-  $('connectButton').onclick = connect;
-  $('closeModal').onclick = hideModal;
-  $('serverPassword').addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
-  $('downloadButton').onclick = () => { $('downloadPanel').style.display = 'block'; };
-  $('hideDownloads').onclick = () => { $('downloadPanel').style.display = 'none'; };
-  $('modalbg').addEventListener('click', e => { if (e.target === $('modalbg')) hideModal(); });
-  window.addEventListener('resize', fitCanvas);
+  function addDownload(msg) {
+    const a = document.createElement('a');
+    a.href = new URL(msg.href, serverBase).href;
+    a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const size = msg.size >= 1048576 ? (msg.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.ceil(msg.size / 1024)) + ' KB';
+    a.textContent = '⬇ ' + msg.filename + ' (' + size + ')';
+    a.onclick = () => setTimeout(() => { a.removeAttribute('href'); a.textContent += ' — saved'; }, 0);
+    $('downloadLinks').prepend(a);
+    $('downloadEmpty').hidden = true;
+    $('downloadPanel').classList.add('visible');
+    toast('Download ready — click it in the Downloads panel to save it.');
+  }
+  $('downloadsButton').onclick = () => $('downloadPanel').classList.toggle('visible');
+  $('hideDownloads').onclick = () => $('downloadPanel').classList.remove('visible');
+
+  // ── connect dialog ──
+  $('connectStart').onclick = () => openConnect();
+  $('connectButton').onclick = () => connect(true);
+  $('connectCancel').onclick = () => hideModal('connectModal');
+  $('serverPassword').addEventListener('keydown', e => { if (e.key === 'Enter') connect(true); });
+  $('serverUrl').addEventListener('keydown', e => { if (e.key === 'Enter') $('serverPassword').focus(); });
+  $('connectModal').addEventListener('pointerdown', e => { if (e.target === $('connectModal') && connected) hideModal('connectModal'); });
+  document.addEventListener('visibilitychange', () => sendRaw({ type: 'visible', value: !document.hidden }));
+  window.addEventListener('pagehide', () => { if (ws) try { ws.close(1000, 'Viewer closed'); } catch {} });
+
+  applyTheme();
   renderBookmarks();
+  updateToolbar();
+  $('serverUrl').value = store.get('cedar_server_v2', /^https?:$/.test(location.protocol) ? location.origin : '');
+  // Opened from the Render address itself, or resuming after a reload: reconnect without asking again.
+  if ($('serverUrl').value) {
+    try { wsUrl($('serverUrl').value); if (store.sget(resumeKey())) connect(false); } catch {}
+  }
 })();
 </script>
 </body>

@@ -1,8 +1,12 @@
+# Render Blueprint for Cedar Remote Browser.
+# New → Blueprint → pick this repository. Render asks for BROWSER_PASSWORD (it is never stored in git).
 services:
   - type: web
     name: cedar-remote-browser
     runtime: docker
     dockerfilePath: ./Dockerfile
+    # 1 CPU / 2 GB. Tested: TikTok needs ~0.5–0.8 GB and most of the CPU; on the 512 MB plans its
+    # tab runs out of memory and crashes.
     plan: standard
     healthCheckPath: /health
     envVars:
@@ -10,7 +14,5 @@ services:
         sync: false
       - key: NODE_ENV
         value: production
-      - key: MAX_SESSIONS
-        value: '1'
-      - key: FRAME_MS
-        value: '350'
+      - key: MAX_FPS
+        value: '15'

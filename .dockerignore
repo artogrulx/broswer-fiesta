@@ -1,0 +1,10 @@
+node_modules
+.git
+*.zip
+*.log
+test
+README.md
+SETUP-QUICK.txt
+DEPLOY-RENDER.md
+Cedar-Chromebook.html
+smoke-test.js

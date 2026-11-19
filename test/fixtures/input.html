@@ -1,0 +1,61 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Cedar input test</title>
+<style>
+  body { margin:0; font:16px sans-serif; height:2400px; }
+  .abs { position:absolute; }
+  #a { left:20px; top:20px; width:300px; height:32px; font-size:18px; }
+  #b { left:20px; top:70px; width:300px; height:60px; }
+  #btn { left:20px; top:150px; width:120px; height:40px; }
+  #confirmBtn { left:160px; top:150px; width:120px; height:40px; }
+  #alertBtn { left:300px; top:150px; width:120px; height:40px; }
+  #sel { left:20px; top:210px; font-size:20px; }
+  #pop { left:20px; top:250px; font-size:18px; }
+  #file { left:20px; top:290px; }
+  #dl { left:20px; top:330px; font-size:18px; }
+  #scroller { left:420px; top:20px; width:300px; height:200px; overflow:auto; border:1px solid #888; }
+  #audioBtn { left:20px; top:370px; width:120px; height:40px; }
+  #link { left:20px; top:430px; font-size:18px; }
+</style></head>
+<body>
+<input id="a" class="abs" autocomplete="off">
+<textarea id="b" class="abs"></textarea>
+<button id="btn" class="abs">Click me</button>
+<button id="confirmBtn" class="abs">Confirm</button>
+<button id="alertBtn" class="abs">Alert</button>
+<div id="sel" class="abs">Copy this text please</div>
+<a id="pop" class="abs" href="/fixtures/pattern.html?popup" target="_blank">Open popup</a>
+<input id="file" class="abs" type="file">
+<a id="dl" class="abs" href="/download.bin">Download file</a>
+<div id="scroller" class="abs"><div style="height:3000px;background:linear-gradient(#fff,#69c)">tall content</div></div>
+<button id="audioBtn" class="abs">Play tone</button>
+<a id="link" class="abs" href="/fixtures/pattern.html?linked">Plain link</a>
+<script>
+const log = (type, data = {}) => fetch('/log', { method: 'POST', body: JSON.stringify({ type, t: Date.now(), ...data }) }).catch(() => {});
+for (const el of [a, b]) {
+  el.addEventListener('keydown', e => log('keydown', { id: el.id, key: e.key, code: e.code, ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey, repeat: e.repeat, keyCode: e.keyCode }));
+  el.addEventListener('keyup', e => log('keyup', { id: el.id, key: e.key }));
+  el.addEventListener('input', () => log('value', { id: el.id, value: el.value }));
+}
+a.addEventListener('keydown', e => { if (e.key === 'Enter') log('enter', { value: a.value }); });
+btn.addEventListener('click', e => log('click', { detail: e.detail, x: e.clientX, y: e.clientY, trusted: e.isTrusted }));
+btn.addEventListener('dblclick', () => log('dblclick'));
+btn.addEventListener('contextmenu', e => { e.preventDefault(); log('contextmenu', { button: e.button }); });
+confirmBtn.addEventListener('click', () => log('confirm', { result: window.confirm('Proceed with the test?') }));
+alertBtn.addEventListener('click', () => { window.alert('Hello from the page'); log('alertDone'); });
+file.addEventListener('change', async () => {
+  const files = Array.from(file.files);
+  for (const f of files) log('file', { name: f.name, size: f.size, head: (await f.slice(0, 16).text()) });
+  if (!files.length) log('file', { none: true });
+});
+scroller.addEventListener('scroll', () => log('scroll', { top: scroller.scrollTop }));
+addEventListener('scroll', () => log('pageScroll', { y: scrollY }));
+addEventListener('resize', () => log('resize', { w: innerWidth, h: innerHeight }));
+audioBtn.addEventListener('click', () => {
+  const ac = new AudioContext(); const o = ac.createOscillator(); const g = ac.createGain();
+  o.frequency.value = 440; g.gain.value = 0.4; o.connect(g).connect(ac.destination); o.start();
+  setTimeout(() => { o.stop(); ac.close(); }, 4000);
+  log('audio', { state: ac.state });
+});
+log('loaded', { w: innerWidth, h: innerHeight, ua: navigator.userAgent, webdriver: navigator.webdriver, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, dark: matchMedia('(prefers-color-scheme: dark)').matches, title: document.title });
+</script>
+</body></html>

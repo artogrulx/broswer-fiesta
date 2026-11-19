@@ -1,0 +1,52 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Cedar test pattern</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// Test pattern for the streaming pipeline. The top row encodes a 16-bit counter and a
+// 32-bit timestamp as black/white blocks so a test can read them back from a JPEG frame.
+const c = document.getElementById('c'), g = c.getContext('2d');
+const BLOCK = 20, X0 = 10, Y0 = 10;
+let n = 0, moving = 0, timer = 0;
+function fit() { c.width = innerWidth; c.height = innerHeight; draw(); }
+function bits(value, count, x) {
+  for (let i = 0; i < count; i++) {
+    g.fillStyle = (value >>> (count - 1 - i)) & 1 ? '#fff' : '#000';
+    g.fillRect(x + i * BLOCK, Y0, BLOCK, BLOCK);
+  }
+  return x + count * BLOCK;
+}
+function draw() {
+  const w = c.width, h = c.height, now = Date.now();
+  g.fillStyle = '#f4f6f8'; g.fillRect(0, 0, w, h);
+  // Photo-like area so JPEG sizes are realistic.
+  for (let i = 0; i < 24; i++) {
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, `hsl(${(i * 37 + moving) % 360} 70% 55%)`); gr.addColorStop(1, `hsl(${(i * 61 + moving * 2) % 360} 60% 40%)`);
+    g.fillStyle = gr; g.fillRect(20, 80 + i * 14, w * 0.45, 12);
+  }
+  g.fillStyle = '#1d2b39'; g.font = '15px system-ui, sans-serif';
+  for (let i = 0; i < 18; i++) g.fillText('The quick brown fox jumps over the lazy dog — row ' + i + ' counter ' + n, w * 0.5, 96 + i * 20);
+  // Moving element (only moves in animate mode).
+  g.fillStyle = '#276a69'; g.fillRect(20 + (moving * 7) % Math.max(1, w - 140), h - 90, 120, 60);
+  // Encoded header: calibration white, black, then counter(16) and timestamp(32).
+  g.fillStyle = '#888'; g.fillRect(0, 0, w, Y0 * 2 + BLOCK);
+  let x = X0; g.fillStyle = '#fff'; g.fillRect(x, Y0, BLOCK, BLOCK); x += BLOCK; g.fillStyle = '#000'; g.fillRect(x, Y0, BLOCK, BLOCK); x += BLOCK;
+  x = bits(n & 0xffff, 16, x); bits(now >>> 0, 32, x);
+  document.title = 'n=' + n;
+}
+window.setN = v => { n = v; draw(); };
+window.getN = () => n;
+window.burst = (count, gap) => new Promise(res => { let i = 0; (function step() { n++; draw(); if (++i < count) setTimeout(step, gap); else res(n); })(); });
+window.animate = on => { cancelAnimationFrame(timer); if (on) (function loop() { moving++; n = (n + 1) & 0xffff; draw(); timer = requestAnimationFrame(loop); })(); };
+addEventListener('resize', fit); fit();
+// Test hooks driven by real input: keys change the picture; every change is reported to the test server.
+const report = () => fetch('/log', { method: 'POST', body: JSON.stringify({ type: 'pattern', n, w: innerWidth, h: innerHeight, t: Date.now() }) }).catch(() => {});
+addEventListener('keydown', e => {
+  if (e.key === 'b') burst(10, 16).then(report);          // 10 quick repaints, then still
+  if (e.key === 'n') { n++; draw(); report(); }           // a single repaint
+  if (e.key === 'm') animate(true);                       // continuous animation
+  if (e.key === 's') { animate(false); report(); }
+});
+report();
+</script></body></html>

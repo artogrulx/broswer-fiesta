@@ -1,0 +1,35 @@
+CEDAR REMOTE BROWSER 2.2 — QUICK SETUP
+
+WHAT IT IS: Render runs real Chromium (opens TikTok). Your Chromebook opens ONE HTML file that shows
+the remote page on a canvas and sends your clicks, typing and scrolling back. No iframe. The HTML
+file never fetches the websites itself.
+
+1. GITHUB: In artogrulx/broswer-fiesta, replace the old files with these (top level, not in a folder):
+   server.js, index.html, Cedar-Chromebook.html, package.json, package-lock.json, Dockerfile,
+   render.yaml, README.md, SETUP-QUICK.txt, smoke-test.js, LICENSE  (the test folder is optional).
+   Commit to main.
+
+2. RENDER → your service → Environment → BROWSER_PASSWORD = a NEW private password
+   (10+ characters). Save. Never put it in GitHub or in the HTML file.
+
+3. RENDER → Settings → Instance Type → Standard (1 CPU, 2 GB) or bigger.
+   (512 MB is not enough: TikTok's tab runs out of memory — tested.)
+   Settings → Health Check Path → /health
+
+4. Deploy (Render deploys the new commit; or Manual Deploy → Deploy latest commit).
+   Wait for "Live". Logs should say "Chromium ... is ready" and "Audio: ready".
+
+5. CHECK: open https://YOUR-SERVICE.onrender.com/health → "ok":true, "chromium":"ready".
+
+6. CHROMEBOOK: open Cedar-Chromebook.html from the Files app
+   (or download it from https://YOUR-SERVICE.onrender.com/Cedar-Chromebook.html).
+   Connect to Render → enter https://YOUR-SERVICE.onrender.com and the password.
+
+TEST: If TikTok shows only a login wall/CAPTCHA or stays black, type example.com in the address
+bar. If example.com shows, Cedar works and TikTok is limiting the cloud server.
+
+COSTS: Standard is $25/month. Bandwidth: 5 GB/month included on the Hobby plan, then $0.15/GB.
+Watching TikTok uses about 1.1–1.6 GB per hour (Balanced) or about half on Data saver (⋮ menu).
+
+LIMITS: up to ~15 pictures per second; no DRM video, camera or microphone. Chrome extensions and
+school/work monitoring can still see the viewer page, what you type in it and the server address.
