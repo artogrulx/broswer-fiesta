@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cedar Lite</title>
+<!--
+  Cedar Lite — a no-server companion to Cedar Remote Browser.
+  One file. Open it from the Files app (or any static web host). Nothing runs on a server you own.
+  What it can show is limited to what the sites themselves allow other pages to embed:
+    • Google search (undocumented "igu=1" frameable mode — Google may stop allowing it at any time)
+    • TikTok videos you paste (official TikTok embed player) and creator profiles (official creator embed)
+    • Wikipedia articles (official Wikipedia API, shown as plain text)
+  It is NOT a full browser: no TikTok feed / For You page, no logins, and many Google results refuse to open inside it.
+-->
+<style>
+  :root {
+    --bg:#e9eef3; --chrome:#eef2f6; --panel:#ffffff; --ink:#1d2b39; --muted:#5f7283; --line:#d6dfe8; --field:#f6f8fa;
+    --accent:#276a69; --accent-ink:#ffffff; --hover:#dce8ec; --tab:#dfe7ed; --tab-ink:#4f6779; --screen:#d4dfe6;
+    --warn:#8a5a00; --warn-bg:#fff4dc; --shadow:0 10px 40px #16212a30;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#141a20; --chrome:#1b232b; --panel:#202a33; --ink:#e3eaf0; --muted:#9aacbb; --line:#2f3c48; --field:#18212a;
+      --accent:#5fb3a8; --accent-ink:#0e1a1a; --hover:#2a3843; --tab:#26313b; --tab-ink:#a9bccb; --screen:#10161b;
+      --warn:#f3c26b; --warn-bg:#3a2e14; --shadow:0 10px 40px #0008;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#141a20; --chrome:#1b232b; --panel:#202a33; --ink:#e3eaf0; --muted:#9aacbb; --line:#2f3c48; --field:#18212a;
+    --accent:#5fb3a8; --accent-ink:#0e1a1a; --hover:#2a3843; --tab:#26313b; --tab-ink:#a9bccb; --screen:#10161b;
+    --warn:#f3c26b; --warn-bg:#3a2e14; --shadow:0 10px 40px #0008;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         display: flex; flex-direction: column; overflow: hidden; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- top bar ---------- */
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--chrome);
+           border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: .2px; }
+  .brand svg { width: 22px; height: 22px; color: var(--accent); }
+  .brand small { font-weight: 500; color: var(--muted); }
+  nav { display: flex; gap: 4px; background: var(--tab); padding: 3px; border-radius: 10px; }
+  nav button { border: 0; background: transparent; padding: 6px 14px; border-radius: 8px; color: var(--tab-ink); font-weight: 550; }
+  nav button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px #0002; }
+  nav button:hover:not([aria-selected="true"]) { background: var(--hover); }
+  .spacer { flex: 1; }
+  .icon-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; width: 34px; height: 34px;
+              display: grid; place-items: center; padding: 0; }
+  .icon-btn:hover { background: var(--hover); }
+  .icon-btn svg { width: 18px; height: 18px; }
+
+  main { flex: 1; min-height: 0; position: relative; }
+  .view { position: absolute; inset: 0; display: none; flex-direction: column; min-height: 0; }
+  .view.active { display: flex; }
+
+  /* ---------- shared bits ---------- */
+  .bar { display: flex; gap: 8px; padding: 10px 12px; align-items: center; background: var(--chrome); border-bottom: 1px solid var(--line); }
+  .field { flex: 1; min-width: 0; height: 36px; border: 1px solid var(--line); background: var(--field); border-radius: 18px; padding: 0 14px; }
+  .btn { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+  .btn:hover { background: var(--hover); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .note { font-size: 12.5px; color: var(--muted); }
+  .warnline { background: var(--warn-bg); color: var(--warn); font-size: 12.5px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+  .warnline button { background: none; border: 0; color: inherit; text-decoration: underline; padding: 0 4px; }
+  .msg { min-height: 18px; font-size: 13px; color: var(--muted); }
+  .msg.err { color: var(--warn); }
+  iframe { border: 0; display: block; }
+
+  /* ---------- Google ---------- */
+  #googleFrame { flex: 1; width: 100%; background: #fff; }
+
+  /* ---------- TikTok ---------- */
+  .tt { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+  .stage { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px;
+           background: var(--screen); min-height: 0; overflow: hidden; }
+  .player { height: 100%; max-height: 100%; aspect-ratio: 9 / 16; max-width: 100%; background: #000; border-radius: 14px;
+            overflow: hidden; box-shadow: var(--shadow); position: relative; }
+  .player iframe { width: 100%; height: 100%; }
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #c9d4dc; padding: 24px; }
+  .empty b { display: block; color: #fff; font-size: 16px; margin-bottom: 6px; }
+  .nav-col { display: flex; flex-direction: column; gap: 10px; }
+  .round { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; }
+  .round:hover { background: var(--hover); }
+  .round:disabled { opacity: .4; cursor: default; }
+  .round svg { width: 20px; height: 20px; }
+  .counter { text-align: center; font-size: 12px; color: var(--muted); }
+  .creator-stage { position: absolute; inset: 0; overflow: auto; padding: 18px; display: none; background: var(--screen); }
+  .creator-stage.on { display: block; }
+  .creator-stage .back { margin-bottom: 12px; }
+  .creator-stage.on { display: flex; flex-direction: column; }
+  .creator-box { flex: 1; min-height: 0; width: 100%; max-width: 780px; margin: 0 auto; background: var(--panel); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+  .creator-box iframe { width: 100%; height: 100%; }
+  .creator-stage .back { align-self: flex-start; }
+
+  aside { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  aside .add { padding: 12px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+  aside .add .row { display: flex; gap: 6px; }
+  .lists { flex: 1; overflow: auto; padding: 8px 0 12px; }
+  .lists h3 { margin: 10px 12px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 650; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; cursor: pointer; }
+  .item:hover { background: var(--hover); }
+  .item.current { background: var(--tab); }
+  .item .num { width: 22px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .item .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .x { border: 0; background: transparent; color: var(--muted); width: 26px; height: 26px; border-radius: 6px; }
+  .item .x:hover { background: var(--line); color: var(--ink); }
+  .hint { padding: 4px 12px; color: var(--muted); font-size: 12.5px; }
+
+  /* ---------- Wikipedia ---------- */
+  .wiki { flex: 1; min-height: 0; overflow: auto; }
+  .wiki-inner { max-width: 760px; margin: 0 auto; padding: 18px 18px 60px; }
+  .result { display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px;
+            padding: 10px 12px; margin: 8px 0; }
+  .result:hover { background: var(--hover); }
+  .result b { display: block; }
+  .result span { color: var(--muted); font-size: 13px; }
+  article h1 { font-size: 26px; margin: 4px 0 12px; }
+  article h2 { font-size: 19px; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  article h3 { font-size: 16px; margin: 18px 0 6px; }
+  article p { margin: 0 0 12px; }
+  article .lead-img { float: right; max-width: 240px; margin: 0 0 12px 16px; border-radius: 8px; }
+  .source { font-size: 12px; color: var(--muted); margin-top: 30px; }
+
+  @media (max-width: 760px) {
+    .tt { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 42%; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+    .stage { padding: 8px; }
+    .nav-col { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+    article .lead-img { float: none; display: block; max-width: 100%; margin: 0 0 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 5 12h4l-4 6h14l-4-6h4z"/><path d="M12 18v4"/></svg>
+    Cedar <small>Lite</small>
+  </div>
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" data-view="google" aria-selected="true">Google</button>
+    <button role="tab" data-view="tiktok" aria-selected="false">TikTok</button>
+    <button role="tab" data-view="wiki" aria-selected="false">Wikipedia</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="themeBtn" title="Theme: automatic" aria-label="Change theme">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+  </button>
+</header>
+
+<main>
+  <!-- ===== Google ===== -->
+  <section class="view active" id="view-google" role="tabpanel">
+    <form class="bar" id="googleForm">
+      <button type="button" class="icon-btn" id="googleHome" title="Google home" aria-label="Google home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      </button>
+      <input class="field" id="googleQ" type="search" placeholder="Search Google" autocomplete="off" aria-label="Search Google">
+      <button class="btn primary" type="submit">Search</button>
+    </form>
+    <div class="warnline" id="googleWarn">Search works here, but many result pages refuse to open inside another page and signing in doesn't work.
+      <button type="button" id="googleWarnHide">Hide</button></div>
+    <iframe id="googleFrame" title="Google search" referrerpolicy="strict-origin-when-cross-origin"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation"></iframe>
+  </section>
+
+  <!-- ===== TikTok ===== -->
+  <section class="view" id="view-tiktok" role="tabpanel">
+    <div class="tt">
+      <div class="stage" id="stage">
+        <div class="player" id="player">
+          <div class="empty" id="playerEmpty"><div><b>No videos yet</b>Paste a TikTok video link on the right.<br>Then use ↑ ↓ or the arrows to move between videos.</div></div>
+        </div>
+        <div class="nav-col">
+          <button class="round" id="prevBtn" title="Previous (↑)" aria-label="Previous video">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+          </button>
+          <div class="counter" id="counter">0 / 0</div>
+          <button class="round" id="nextBtn" title="Next (↓)" aria-label="Next video">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <div class="creator-stage" id="creatorStage">
+          <button class="btn back" id="creatorBack">← Back to videos</button>
+          <div class="creator-box" id="creatorBox"></div>
+        </div>
+      </div>
+      <aside>
+        <form class="add" id="addForm">
+          <label class="note" for="addInput">Paste a TikTok video link, or a creator like <b>@tiktok</b></label>
+          <div class="row">
+            <input class="field" id="addInput" placeholder="https://www.tiktok.com/@user/video/…" autocomplete="off">
+            <button class="btn primary" type="submit">Add</button>
+          </div>
+          <div class="msg" id="addMsg" role="status"></div>
+        </form>
+        <div class="lists">
+          <h3>My videos</h3>
+          <div id="videoList"></div>
+          <h3>Creators</h3>
+          <div id="creatorList"></div>
+          <div class="hint">A creator page shows their latest videos (up to 10). There's no For You feed, search or login — TikTok doesn't allow those outside its own site.</div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===== Wikipedia ===== -->
+  <section class="view" id="view-wiki" role="tabpanel">
+    <form class="bar" id="wikiForm">
+      <input class="field" id="wikiQ" type="search" placeholder="Search Wikipedia" autocomplete="off" aria-label="Search Wikipedia">
+      <button class="btn primary" type="submit">Search</button>
+    </form>
+    <div class="wiki" id="wikiScroll"><div class="wiki-inner" id="wikiOut">
+      <p class="note">Search for any article. Text comes from Wikipedia's public API and is shown as plain text.</p>
+    </div></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(key, fallback) { try { const v = localStorage.getItem('cedar_lite_' + key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
+    set(key, value) { try { localStorage.setItem('cedar_lite_' + key, JSON.stringify(value)); } catch { /* storage unavailable */ } },
+  };
+  const el = (tag, props = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+    }
+    for (const kid of kids) if (kid != null) n.append(kid);
+    return n;
+  };
+
+  /* ---------------- theme ---------------- */
+  const themes = ['auto', 'light', 'dark'];
+  let theme = store.get('theme', 'auto');
+  function applyTheme() {
+    if (theme === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', theme);
+    $('themeBtn').title = 'Theme: ' + (theme === 'auto' ? 'automatic' : theme);
+  }
+  $('themeBtn').addEventListener('click', () => { theme = themes[(themes.indexOf(theme) + 1) % themes.length]; store.set('theme', theme); applyTheme(); });
+  applyTheme();
+
+  /* ---------------- tabs ---------------- */
+  const tabs = [...document.querySelectorAll('nav [role=tab]')];
+  function show(view) {
+    for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.view === view));
+    for (const v of document.querySelectorAll('.view')) v.classList.toggle('active', v.id === 'view-' + view);
+    store.set('view', view);
+    if (view === 'google') ensureGoogle();
+    if (view === 'tiktok') { if (!creatorOpen) loadCurrent(); } else unloadPlayer();
+  }
+  for (const t of tabs) t.addEventListener('click', () => show(t.dataset.view));
+
+  /* ---------------- Google ---------------- */
+  const GOOGLE_HOME = 'https://www.google.com/webhp?igu=1';
+  const gFrame = $('googleFrame');
+  function ensureGoogle() { if (!gFrame.getAttribute('src')) gFrame.src = GOOGLE_HOME; }
+  $('googleForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = $('googleQ').value.trim();
+    gFrame.src = q ? 'https://www.google.com/search?igu=1&q=' + encodeURIComponent(q) : GOOGLE_HOME;
+  });
+  $('googleHome').addEventListener('click', () => { $('googleQ').value = ''; gFrame.src = GOOGLE_HOME; });
+  if (store.get('googleWarnHidden', false)) $('googleWarn').hidden = true;
+  $('googleWarnHide').addEventListener('click', () => { $('googleWarn').hidden = true; store.set('googleWarnHidden', true); });
+
+  /* ---------------- TikTok ---------------- */
+  // Saved data: videos [{id, label}], creators [username], index of current video.
+  let videos = store.get('videos', []).filter((v) => v && /^\d{6,25}$/.test(v.id));
+  let creators = store.get('creators', ['tiktok']).filter((c) => /^[\w.]{1,40}$/.test(c));
+  let index = Math.min(store.get('index', 0), Math.max(0, videos.length - 1));
+  let creatorOpen = false;
+  let loadedId = null;
+  const player = $('player');
+
+  function save() { store.set('videos', videos); store.set('creators', creators); store.set('index', index); }
+
+  function playerUrl(id) {
+    const p = new URLSearchParams({ autoplay: '1', music_info: '1', description: '1', rel: '0' });
+    return 'https://www.tiktok.com/player/v1/' + id + '?' + p;
+  }
+  function unloadPlayer() {
+    const f = player.querySelector('iframe');
+    if (f) f.remove();
+    loadedId = null;
+  }
+  function loadCurrent() {
+    $('playerEmpty').hidden = videos.length > 0;
+    $('counter').textContent = videos.length ? `${index + 1} / ${videos.length}` : '0 / 0';
+    $('prevBtn').disabled = index <= 0;
+    $('nextBtn').disabled = index >= videos.length - 1;
+    renderLists();
+    if (!videos.length) { unloadPlayer(); return; }
+    const id = videos[index].id;
+    if (loadedId === id) return;
+    unloadPlayer();
+    const f = el('iframe', {
+      src: playerUrl(id), title: 'TikTok video',
+      allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write',
+      allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin',
+    });
+    player.append(f);
+    loadedId = id;
+  }
+  function go(delta) {
+    const n = index + delta;
+    if (n < 0 || n >= videos.length) return;
+    index = n; save(); loadCurrent();
+  }
+  $('prevBtn').addEventListener('click', () => go(-1));
+  $('nextBtn').addEventListener('click', () => go(1));
+
+  // Wheel and keys switch videos like a feed. (The video iframe itself keeps its own input.)
+  let wheelLock = 0;
+  $('stage').addEventListener('wheel', (e) => {
+    if (creatorOpen || Math.abs(e.deltaY) < 20) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now < wheelLock) return;
+    wheelLock = now + 600;
+    go(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+  document.addEventListener('keydown', (e) => {
+    if (!$('view-tiktok').classList.contains('active') || creatorOpen) return;
+    if (e.target.closest('input, textarea')) return;
+    if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); go(-1); }
+  });
+
+  // When a video ends, move to the next one (TikTok's player reports its state by postMessage).
+  window.addEventListener('message', (e) => {
+    if (e.origin !== 'https://www.tiktok.com') return;
+    const d = e.data;
+    if (d && typeof d === 'object' && d['x-tiktok-player'] && d.type === 'onStateChange' && d.value === 0) go(1);
+  });
+
+  function parseInput(raw) {
+    const s = raw.trim();
+    if (!s) return null;
+    const vid = s.match(/\/(?:video|photo|v1|v2|embed)\/(\d{6,25})/) || s.match(/^(\d{15,25})$/);
+    if (vid) {
+      const user = s.match(/@([\w.]{1,40})/);
+      return { kind: 'video', id: vid[1], label: user ? '@' + user[1] : 'Video ' + vid[1].slice(-6) };
+    }
+    const user = s.match(/^@([\w.]{1,40})$/) || s.match(/tiktok\.com\/@([\w.]{1,40})\/?(?:[?#].*)?$/);
+    if (user) return { kind: 'creator', user: user[1] };
+    if (/^https?:\/\/(vm|vt|www)\.tiktok\.com\/\S+/.test(s)) return { kind: 'short', url: s };
+    return null;
+  }
+
+  async function resolveShort(url) {
+    // TikTok's public oEmbed endpoint allows any page to read it. It returns the video id.
+    const r = await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url));
+    if (!r.ok) throw new Error('oembed ' + r.status);
+    const j = await r.json();
+    if (!j.embed_product_id || !/^\d{6,25}$/.test(j.embed_product_id)) throw new Error('no id');
+    const user = typeof j.author_url === 'string' && j.author_url.match(/@([\w.]{1,40})/);
+    return { kind: 'video', id: j.embed_product_id, label: user ? '@' + user[1] : 'Video ' + j.embed_product_id.slice(-6) };
+  }
+
+  const addMsg = (text, err = false) => { $('addMsg').textContent = text; $('addMsg').classList.toggle('err', err); };
+  $('addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    let item = parseInput($('addInput').value);
+    if (!item) { addMsg("That doesn't look like a TikTok video link or @username.", true); return; }
+    if (item.kind === 'short') {
+      addMsg('Checking link…');
+      try { item = await resolveShort(item.url); }
+      catch { addMsg("Couldn't read that short link. Open it, then copy the full link from the address bar.", true); return; }
+    }
+    $('addInput').value = '';
+    if (item.kind === 'creator') {
+      if (!creators.includes(item.user)) creators.push(item.user);
+      save(); renderLists(); addMsg('Added @' + item.user + '.');
+      openCreator(item.user);
+      return;
+    }
+    const existing = videos.findIndex((v) => v.id === item.id);
+    if (existing >= 0) { index = existing; addMsg('Already in your list — playing it.'); }
+    else { videos.push({ id: item.id, label: item.label }); index = videos.length - 1; addMsg('Added.'); }
+    save(); closeCreator(); loadCurrent();
+  });
+
+  function renderLists() {
+    const vl = $('videoList'); vl.replaceChildren();
+    if (!videos.length) vl.append(el('div', { class: 'hint', text: 'Nothing saved yet.' }));
+    videos.forEach((v, i) => {
+      vl.append(el('div', { class: 'item' + (i === index && !creatorOpen ? ' current' : ''), role: 'button', tabindex: '0',
+          onclick: () => { index = i; save(); closeCreator(); loadCurrent(); },
+          onkeydown: (e) => { if (e.key === 'Enter') { index = i; save(); closeCreator(); loadCurrent(); } } },
+        el('span', { class: 'num', text: String(i + 1) }),
+        el('span', { class: 'label', text: v.label, title: v.label }),
+        el('button', { class: 'x', title: 'Remove', 'aria-label': 'Remove ' + v.label, text: '×',
+          onclick: (e) => { e.stopPropagation(); videos.splice(i, 1); if (index >= i && index > 0) index--; save(); loadCurrent(); } })));
+    });
+    const cl = $('creatorList'); cl.replaceChildren();
+    if (!creators.length) cl.append(el('div', { class: 'hint', text: 'No creators saved.' }));
+    for (const c of creators) {
+      cl.append(el('div', { class: 'item', role: 'button', tabindex: '0',
+          onclick: () => openCreator(c), onkeydown: (e) => { if (e.key === 'Enter') openCreator(c); } },
+        el('span', { class: 'num', text: '@' }),
+        el('span', { class: 'label', text: c }),
+        el('button', { class: 'x', title: 'Remove', 'aria-label': 'Remove @' + c, text: '×',
+          onclick: (e) => { e.stopPropagation(); creators = creators.filter((x) => x !== c); save(); renderLists(); } })));
+    }
+  }
+
+  function openCreator(user) {
+    creatorOpen = true;
+    unloadPlayer();
+    // Official TikTok creator embed page (the same page TikTok's embed.js shows), framed directly,
+    // so no TikTok script runs inside Cedar Lite itself.
+    $('creatorBox').replaceChildren(el('iframe', {
+      src: 'https://www.tiktok.com/embed/@' + encodeURIComponent(user), title: 'TikTok creator @' + user,
+      allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write',
+      referrerpolicy: 'strict-origin-when-cross-origin',
+    }));
+    $('creatorStage').classList.add('on');
+    renderLists();
+  }
+  function closeCreator() {
+    if (!creatorOpen) return;
+    creatorOpen = false;
+    $('creatorStage').classList.remove('on');
+    $('creatorBox').replaceChildren();
+  }
+  $('creatorBack').addEventListener('click', () => { closeCreator(); loadCurrent(); });
+
+  /* ---------------- Wikipedia ---------------- */
+  const WIKI = 'https://en.wikipedia.org/w/api.php';
+  const wikiOut = $('wikiOut');
+  async function wikiApi(params) {
+    const p = new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', ...params });
+    const r = await fetch(WIKI + '?' + p);
+    if (!r.ok) throw new Error('Wikipedia answered ' + r.status);
+    return r.json();
+  }
+  function wikiStatus(text) { wikiOut.replaceChildren(el('p', { class: 'note', text })); }
+
+  $('wikiForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = $('wikiQ').value.trim();
+    if (!q) return;
+    wikiStatus('Searching…');
+    try {
+      const j = await wikiApi({ action: 'query', list: 'search', srsearch: q, srlimit: '12', srprop: 'snippet' });
+      const hits = (j.query && j.query.search) || [];
+      if (!hits.length) { wikiStatus('No articles found.'); return; }
+      wikiOut.replaceChildren(...hits.map((h) => {
+        // Snippets contain HTML highlight tags. DOMParser gives inert text (no images load, no scripts run).
+        const text = new DOMParser().parseFromString(String(h.snippet || ''), 'text/html').body.textContent;
+        return el('button', { class: 'result', onclick: () => openArticle(h.title) },
+          el('b', { text: h.title }), el('span', { text: text + '…' }));
+      }));
+      $('wikiScroll').scrollTop = 0;
+    } catch (err) { wikiStatus("Couldn't reach Wikipedia (" + err.message + '). Try again in a moment.'); }
+  });
+
+  async function openArticle(title) {
+    wikiStatus('Loading…');
+    try {
+      const j = await wikiApi({ action: 'query', prop: 'extracts|pageimages', explaintext: '1', exsectionformat: 'wiki',
+        piprop: 'thumbnail', pithumbsize: '480', redirects: '1', titles: title });
+      const page = j.query && j.query.pages && j.query.pages[0];
+      if (!page || page.missing) { wikiStatus('Article not found.'); return; }
+      const art = el('article', {}, el('h1', { text: page.title }));
+      if (page.thumbnail && /^https:\/\/upload\.wikimedia\.org\//.test(page.thumbnail.source)) {
+        art.append(el('img', { class: 'lead-img', src: page.thumbnail.source, alt: '' }));
+      }
+      for (const raw of (page.extract || '').split('\n')) {
+        const line = raw.trim();
+        if (!line) continue;
+        const h = line.match(/^(={2,6})\s*(.*?)\s*\1$/);
+        if (h) art.append(el(h[1].length === 2 ? 'h2' : 'h3', { text: h[2] }));
+        else art.append(el('p', { text: line }));
+      }
+      // Drop headings that ended up with no text under them (e.g. "References").
+      [...art.querySelectorAll('h2, h3')].forEach((hd) => { const n = hd.nextElementSibling; if (!n || /^H[23]$/.test(n.tagName)) hd.remove(); });
+      art.append(el('p', { class: 'source', text: 'Text from Wikipedia, available under CC BY-SA 4.0. Article: ' + page.title }));
+      const back = el('button', { class: 'btn', text: '← Results', onclick: () => $('wikiForm').requestSubmit() });
+      wikiOut.replaceChildren(back, art);
+      $('wikiScroll').scrollTop = 0;
+    } catch (err) { wikiStatus("Couldn't load the article (" + err.message + ').'); }
+  }
+
+  /* ---------------- start ---------------- */
+  renderLists();
+  show(['google', 'tiktok', 'wiki'].includes(store.get('view', 'google')) ? store.get('view', 'google') : 'google');
+  window.__cedarLite = { parseInput, get videos() { return videos; }, get index() { return index; }, openArticle };
+})();
+</script>
+</body>
+</html>
